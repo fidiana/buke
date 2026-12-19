@@ -1,0 +1,19 @@
+# Secrets. Only the .env.example files, which hold no real values, belong in Git.
+.env
+.env.*
+!.env.example
+
+# Installed or built, so they can always be made again
+node_modules/
+dist/
+.venv/
+__pycache__/
+.pytest_cache/
+.ruff_cache/
+
+# Voice recordings of real people
+recordings/
+*.wav
+*.webm
+*.m4a
+*.mp3

@@ -1,0 +1,132 @@
+@import "tailwindcss";
+@import "@fontsource/jersey-10/400.css";
+
+@theme {
+  --color-cream: #fdf0ee;
+  --color-ink: #4e2434;
+  --color-pink-100: #fbd0da;
+  --color-pink-300: #fdb2c6;
+  --color-pink-500: #f27ba0;
+  --color-mint-100: #cdf0dc;
+  --color-mint-500: #5cdfa8;
+  --color-butter-100: #fde7b4;
+  --color-butter-500: #fbd25a;
+  --color-lilac-100: #e2ccfa;
+  --color-lilac-500: #b58cf0;
+}
+
+body {
+  margin: 0;
+  background: var(--color-cream);
+  color: var(--color-ink);
+  font-family: "Jersey 10", system-ui, sans-serif;
+  font-size: 1.25rem;
+  font-synthesis: none;
+}
+
+main > * {
+  flex-shrink: 0;
+}
+
+/* A stack of square blocks whose height follows the microphone level. */
+.wave {
+  background: repeating-linear-gradient(var(--color-lilac-500) 0 6px, transparent 6px 8px);
+}
+
+/* The reader: without motion it simply holds an open book and looks ahead to the right. */
+.reader-page,
+.reader-look-left {
+  opacity: 0;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  /* Four page positions share one turn, each visible for a quarter of it. */
+  .reader-page {
+    animation: reader-page 0.8s steps(1) infinite;
+  }
+
+  .reader-page-1 {
+    animation-delay: 0.2s;
+  }
+
+  .reader-page-2 {
+    animation-delay: 0.4s;
+  }
+
+  .reader-page-3 {
+    animation-delay: 0.6s;
+  }
+
+  /* The eyes follow the page from right to left. */
+  .reader-look-right {
+    animation: reader-first-half 0.8s steps(1) infinite;
+  }
+
+  .reader-look-left {
+    animation: reader-second-half 0.8s steps(1) infinite;
+  }
+
+  .reader-bob {
+    animation: reader-bob 0.8s steps(1) infinite;
+  }
+
+  .arc {
+    animation: arc 0.9s steps(1) infinite;
+  }
+
+  .arc-1 {
+    animation-delay: 0.15s;
+  }
+
+  .arc-2 {
+    animation-delay: 0.3s;
+  }
+}
+
+
+@keyframes reader-page {
+  0% {
+    opacity: 1;
+  }
+  25%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes reader-first-half {
+  0% {
+    opacity: 1;
+  }
+  50%,
+  100% {
+    opacity: 0;
+  }
+}
+
+@keyframes reader-second-half {
+  0% {
+    opacity: 0;
+  }
+  50%,
+  100% {
+    opacity: 1;
+  }
+}
+
+@keyframes reader-bob {
+  50% {
+    transform: translateY(1px);
+  }
+}
+
+@keyframes arc {
+  50% {
+    opacity: 0.3;
+  }
+}
+
+button:disabled {
+  cursor: default;
+  opacity: 0.45;
+}
