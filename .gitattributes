@@ -1,0 +1,2 @@
+# Linux line endings everywhere: the server runs on Linux, and scripts break with Windows ones.
+* text=auto eol=lf
