@@ -3,3 +3,6 @@
 __pycache__/
 .pytest_cache/
 .ruff_cache/
+
+# Eval runs: made again by uv run python -m evals, and they hold the test sentences and answers
+evals/results/
