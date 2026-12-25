@@ -1,5 +1,5 @@
 """
-Puts the food that was meant first. Moved from score and rank in app/server/foods.ts.
+Puts the food that was meant first.
 
 The databases answer "banana" with banana bread, banana chips and baked banana before plain banana. This gives each
 result points for the words that were asked for, and takes points away for words that make it a different food.
@@ -85,5 +85,5 @@ def score(food: Food, query: str, brand: str | None) -> float:
 def rank(foods: list[Food], query: str, brand: str | None) -> list[Food]:
     """Best first. The same food found twice is kept once."""
     unique = list({food.id: food for food in foods}.values())
-    # sorted() keeps the databases' order for equal points, as the TypeScript version did.
+    # sorted() keeps the databases' order for equal points.
     return sorted(unique, key=lambda food: score(food, query, brand), reverse=True)

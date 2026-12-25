@@ -1,6 +1,5 @@
 """
-Looks foods up in USDA FoodData Central and Open Food Facts while you wait. Moved from createFoodSearch and
-createMicroLookup in app/server/foods.ts.
+Looks foods up in USDA FoodData Central and Open Food Facts while you wait.
 
 Asking both databases at the same time ("concurrently") means waiting for the slowest one, not for both one after
 the other. asyncio.gather does that: it starts every request, then waits until all have answered or failed.

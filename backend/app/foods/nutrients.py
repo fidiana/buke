@@ -1,6 +1,6 @@
 """
-The nutrients beyond calories, protein, carbs and fat, and how each food database names them. Moved from
-app/shared/nutrients.ts. The app keeps its own copy with names and daily values for the screens; the keys must match.
+The nutrients beyond calories, protein, carbs and fat, and how each food database names them. The app has
+the same list in app/shared/nutrients.ts, with names and daily values for the screens; the keys must match.
 """
 
 import math

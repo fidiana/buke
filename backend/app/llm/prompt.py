@@ -1,6 +1,6 @@
 """
-The instructions the language model gets with every sentence. Started as a copy of app/server/parse.ts; every change
-since is checked against the eval scores (uv run python -m evals).
+The instructions the language model gets with every sentence.
+Every change is checked against the eval scores (uv run python -m evals).
 """
 
 SYSTEM = """You turn a transcript of someone saying what they ate into a list of foods.

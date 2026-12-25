@@ -1,6 +1,5 @@
 """
 Turns what the two food databases send back into one shape, Food, and drops records that cannot be right.
-Moved from fromUsda, fromOff, portionsFromUsda and plausible in app/server/foods.ts.
 
 USDA FoodData Central: the US government's database. Plain foods ("Banana, raw") and many packaged ones.
 Open Food Facts: a free, volunteer-run database of packaged products, found by brand.
@@ -61,7 +60,7 @@ def plausible(n: Nutrients, alcoholic: bool = False) -> bool:
 
 
 def amount_text(value: float) -> str:
-    """1.0 as "1" and 0.5 as "0.5", as the TypeScript version wrote them."""
+    """1.0 as "1" and 0.5 as "0.5"."""
     return f"{value:g}"
 
 

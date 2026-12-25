@@ -1,4 +1,4 @@
-"""Reading the food databases' answers. Moved from "food records" and "micronutrients" in app/tests/server.test.ts."""
+"""Reading the food databases' answers."""
 
 import pytest
 

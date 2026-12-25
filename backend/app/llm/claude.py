@@ -1,5 +1,5 @@
 """
-Picks the foods out of a sentence with Claude. Moved from app/server/parse.ts.
+Picks the foods out of a sentence with Claude.
 
 One sentence is one inference: one request to Anthropic, which runs the model once and sends back the filled-in form.
 """

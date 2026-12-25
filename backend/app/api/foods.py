@@ -1,7 +1,6 @@
 """
 GET /api/foods/search: the foods to choose from for one item, best first.
 POST /api/foods/nutrients: vitamins and minerals for foods already logged.
-Moved from app/server/app.ts.
 """
 
 import logging

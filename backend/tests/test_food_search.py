@@ -1,6 +1,5 @@
 """
 The food search and its routes, against made-up database answers: no test calls USDA or Open Food Facts.
-Moved from "food records" and "micronutrients" in app/tests/server.test.ts.
 """
 
 import json

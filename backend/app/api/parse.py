@@ -1,4 +1,4 @@
-"""POST /api/parse: the app sends what someone said and gets the foods back. Moved from app/server/parse.ts."""
+"""POST /api/parse: the app sends what someone said and gets the foods back."""
 
 import logging
 from functools import lru_cache

@@ -1,5 +1,5 @@
 """
-The form the language model fills in for each sentence. Moved from app/shared/types.ts.
+The form the language model fills in for each sentence.
 
 Structured output forces the model's answer into exactly this shape. That guarantees the shape, not that the answer
 is true, so later steps still check it. The form has no place for calories or any nutrition number: those always come

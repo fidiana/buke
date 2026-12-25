@@ -1,4 +1,4 @@
-"""Putting the meant food first. Moved from "food records" in app/tests/server.test.ts."""
+"""Putting the meant food first."""
 
 import pytest
 

@@ -1,4 +1,4 @@
-"""Foods shared by the tests. Moved from app/tests/fixtures.ts."""
+"""Foods shared by the tests."""
 
 from app.foods.records import Food
 
