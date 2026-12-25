@@ -11,8 +11,8 @@ BACKEND = Path(__file__).resolve().parents[1]
 
 class Settings(BaseSettings):
     """
-    Pydantic fills these in from environment variables, then from the .env files: OLLAMA_MODEL becomes
-    ollama_model. A blank line in a .env file counts as not set.
+    Pydantic fills these in from environment variables, then from the .env files: CLAUDE_MODEL becomes
+    claude_model. A blank line in a .env file counts as not set.
     """
 
     model_config = SettingsConfigDict(
@@ -20,13 +20,16 @@ class Settings(BaseSettings):
     )
 
     # Reads sentences. None means not set up.
-    ollama_model: str | None = None
     # A SecretStr prints as **********, so a key cannot end up in a log by accident.
     anthropic_api_key: SecretStr | None = None
+    # Which Claude reads them. Haiku won the first scores; Opus is the upgrade if real sentences need it.
+    claude_model: str = "claude-haiku-5-5"
     # Writes down speech.
     stt_url: str | None = None
     # Finds foods. Without it, a very limited demo key is used.
     usda_api_key: SecretStr | None = None
+    # The built React app (index.html and its files). The container sets it; while developing, Vite serves the app.
+    app_dir: Path | None = None
 
 
 @lru_cache
