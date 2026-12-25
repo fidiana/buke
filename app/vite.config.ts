@@ -8,7 +8,7 @@ export default defineConfig({
     host: 'localhost',
     port: 5173,
     strictPort: true,
-    // Routes move to the Python server (8000) one at a time. The rest still go to the old one (8787).
+    // Every /api call goes to the Python server (8000). Only /api/status exists so far; the others are added step by step.
     proxy: {
       '/api': 'http://127.0.0.1:8000',
     },
