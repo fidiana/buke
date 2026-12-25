@@ -22,7 +22,7 @@ class Status(BaseModel):
 @router.get("/status")
 def read_status(settings: Annotated[Settings, Depends(get_settings)]) -> Status:
     return Status(
-        parse=settings.ollama_model is not None or settings.anthropic_api_key is not None,
+        parse=settings.anthropic_api_key is not None,
         transcribe=settings.stt_url is not None,
         demo_food_key=settings.usda_api_key is None,
     )

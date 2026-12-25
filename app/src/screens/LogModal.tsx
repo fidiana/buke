@@ -77,7 +77,7 @@ export function LogModal({ date, onClose }: { date: string; onClose: () => void 
     try {
       const { transcribe: ready, parse } = await getStatus()
       if (signal.aborted) return
-      if (!parse) return fail('Food reading is not set up yet. Add OLLAMA_MODEL to .env and restart.')
+      if (!parse) return fail('Food reading is not set up yet. Add ANTHROPIC_API_KEY to backend/.env and restart.')
       if (!ready) return fail('Voice is not set up yet. Add STT_URL to .env and restart, or type below.')
       const started = await startRecording({
         onLevel: (level) => setLevels((old) => [...old.slice(1), 1 + Math.round(level * 5)]),
