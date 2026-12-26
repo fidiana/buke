@@ -23,6 +23,6 @@ class Status(BaseModel):
 def read_status(settings: Annotated[Settings, Depends(get_settings)]) -> Status:
     return Status(
         parse=settings.anthropic_api_key is not None,
-        transcribe=settings.stt_url is not None,
+        transcribe=settings.deepgram_api_key is not None,
         demo_food_key=settings.usda_api_key is None,
     )

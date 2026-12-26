@@ -5,7 +5,7 @@ import logging
 from fastapi import FastAPI
 from fastapi.staticfiles import StaticFiles
 
-from app.api import errors, foods, parse, status
+from app.api import errors, foods, parse, status, transcribe
 from app.config import get_settings
 
 
@@ -28,6 +28,7 @@ def create_app() -> FastAPI:
     errors.install(app)
     app.include_router(status.router, prefix="/api")
     app.include_router(parse.router, prefix="/api")
+    app.include_router(transcribe.router, prefix="/api")
     app.include_router(foods.router, prefix="/api")
 
     # In the container, the same server also hands out the app's pages, so the phone needs only one address.

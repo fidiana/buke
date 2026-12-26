@@ -5,7 +5,7 @@ from fastapi.testclient import TestClient
 from app.config import Settings, get_settings
 from app.main import create_app
 
-NOTHING_SET = dict(anthropic_api_key=None, stt_url=None, usda_api_key=None)
+NOTHING_SET = dict(anthropic_api_key=None, deepgram_api_key=None, usda_api_key=None)
 
 
 def status_with(**settings) -> dict:
@@ -26,13 +26,13 @@ def test_sentences_need_the_anthropic_key():
 
 
 def test_voice_and_food_key():
-    status = status_with(stt_url="http://speech", usda_api_key="a-key")
+    status = status_with(deepgram_api_key="a-key", usda_api_key="a-key")
     assert status == {"parse": False, "transcribe": True, "demoFoodKey": False}
 
 
 def test_a_blank_setting_counts_as_not_set(monkeypatch):
-    monkeypatch.setenv("STT_URL", "")
-    assert Settings(_env_file=None).stt_url is None
+    monkeypatch.setenv("DEEPGRAM_API_KEY", "")
+    assert Settings(_env_file=None).deepgram_api_key is None
 
 
 def test_keys_are_hidden_when_settings_are_printed():

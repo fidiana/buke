@@ -24,8 +24,8 @@ class Settings(BaseSettings):
     anthropic_api_key: SecretStr | None = None
     # Which Claude reads them. Haiku won the first scores; Opus is the upgrade if real sentences need it.
     claude_model: str = "claude-haiku-5-5"
-    # Writes down speech.
-    stt_url: str | None = None
+    # Writes down speech. None means sentences are typed.
+    deepgram_api_key: SecretStr | None = None
     # Finds foods. Without it, a very limited demo key is used.
     usda_api_key: SecretStr | None = None
     # The built React app (index.html and its files). The container sets it; while developing, Vite serves the app.
