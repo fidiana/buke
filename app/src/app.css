@@ -114,3 +114,11 @@
   width: auto;
   margin: 0;
 }
+
+/* The sentence above a question: a long one is cut after four lines, so the buttons stay in view. */
+.bk-card-question .bk-heard {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}

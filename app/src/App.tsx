@@ -108,6 +108,7 @@ export function App() {
   }
 
   const finish = async (drafts: Draft[], transcript: string) => {
+    const said = `“${transcript}”`
     const { ready, missed } = summary(drafts)
     // A failed search says why (such as the database limit); searching again with Type would not help then.
     const failed = drafts.find((d) => !d.food && d.error)?.error
@@ -116,14 +117,15 @@ export function App() {
     try {
       if (ready.length) await addEntries(ready, date, transcript)
     } catch {
-      return tell('Could not save. Please try again.', ['say', 'ok'])
+      return tell('Could not save. Please try again.', ['say', 'ok'], said)
     }
-    if (!ready.length) return tell(notAdded || 'Nothing was added.', ['type', 'ok'])
-    tell('You can check added items in the Food tab.', missed.length ? ['food', 'type', 'ok'] : ['food', 'ok'], notAdded)
+    if (!ready.length) return tell(notAdded || 'Nothing was added.', ['type', 'ok'], said)
+    if (missed.length) return tell(`${notAdded} The rest is in the Food tab.`, ['food', 'type', 'ok'], said)
+    tell('You can check added items in the Food tab.', ['food', 'ok'], said)
   }
 
   const understand = async (transcript: string, signal: AbortSignal) => {
-    tell('Finding your food…', [])
+    tell('Finding your food…', [], `“${transcript}”`)
     const { items } = await parseText(transcript, signal)
     if (signal.aborted) return
     if (!items.length) return tell('No food was found in that. Try again.', ['say', 'type'], `“${transcript}”`)
