@@ -1,6 +1,6 @@
 import { useState } from 'react'
 import { amountLabel, questionFor } from '../../shared/asking.ts'
-import { answer, gramsOf, portionFor, typedAmount, type Draft } from '../../shared/draft.ts'
+import { answer, gramsOf, portionFor, tooMuch, typedAmount, type Draft } from '../../shared/draft.ts'
 import { scale } from '../../shared/nutrition.ts'
 import { units, type Unit } from '../../shared/types.ts'
 import { searchFoods } from '../api.ts'
@@ -27,12 +27,15 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
   const [message, setMessage] = useState<string | null>(null)
   const [amount, setAmount] = useState('')
   const [unit, setUnit] = useState<Unit>(() => startingUnit(draft))
+  const overLimit = tooMuch(draft)
   // While a question is open no amount or calories are shown, so they do not steer the answer.
-  const grams = draft.question ? null : gramsOf(draft)
+  const grams = draft.question || overLimit ? null : gramsOf(draft)
   const kcal = draft.food && grams ? Math.round(scale(draft.food.per100g, grams).kcal) : null
   const problem = !draft.food
     ? (draft.error ?? 'Not found. Tap to search.')
-    : draft.question
+    : overLimit
+      ? overLimit
+      : draft.question
       ? 'How much did you have?'
       : !grams
         ? 'How much? Tap to enter grams.'

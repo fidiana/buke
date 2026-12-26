@@ -45,9 +45,30 @@ export function buildDraft(id: string, item: ParsedItem, results: Food[], alias?
   return { id, item, foods, food, grams: portion?.grams ? String(portion.grams) : '', notes, question, changed: false, error }
 }
 
+/** More than this for one food is not one meal: "50 bananas" is 6.3 kg. */
+export const MOST_GRAMS = 5000
+/** A whole large pizza is about 2,300 kcal; a litre of olive oil is about 8,000. */
+export const MOST_KCAL = 3000
+
+const typedGrams = (draft: Draft) => Number(draft.grams.replace(',', '.'))
+
 export function gramsOf(draft: Draft): number | null {
-  const grams = Number(draft.grams.replace(',', '.'))
-  return draft.food && grams > 0 && grams <= 5000 ? grams : null
+  const grams = typedGrams(draft)
+  return draft.food && grams > 0 && grams <= MOST_GRAMS ? grams : null
+}
+
+const weight = (grams: number) => (grams >= 1000 ? `${Math.round(grams / 100) / 10} kg` : `${Math.round(grams)} g`)
+
+/** Why this amount cannot be right for one meal, or null when it can. */
+export function tooMuch(draft: Draft): string | null {
+  const grams = typedGrams(draft)
+  if (!draft.food || !(grams > 0)) return null
+  const kcal = Math.round((grams * draft.food.per100g.kcal) / 100)
+  if (grams <= MOST_GRAMS && kcal <= MOST_KCAL) return null
+  // The spoken words only describe the amount until someone changes it.
+  const what = draft.changed ? 'That' : `"${draft.item.spoken}"`
+  if (grams > 100_000) return `${what} is far more than one meal. Check the amount.`
+  return `${what} is ${weight(grams)} and ${kcal} kcal, more than one meal. Check the amount.`
 }
 
 /** A tapped answer: its grams become the amount, and saving remembers it as the usual one. */
@@ -61,13 +82,14 @@ export function limitQuestions(drafts: Draft[]): Draft[] {
   return drafts.map((d) => (d.question && !kept.includes(d) ? { ...d, question: null } : d))
 }
 
-/** Ready to save: a food, an amount, and no question left. */
-export const isReady = (draft: Draft) => gramsOf(draft) !== null && draft.question === null
+/** Ready to save: a food, an amount that could be one meal, and no question left. */
+export const isReady = (draft: Draft) => gramsOf(draft) !== null && draft.question === null && tooMuch(draft) === null
 
 /** "3 tbsp" typed under Other. Null when that unit cannot be weighed for this food, such as slices of oil. */
 export function typedAmount(draft: Draft, quantity: number, unit: Unit): Draft | null {
   if (!draft.food || !(quantity > 0)) return null
   const grams = resolvePortion({ ...draft.item, quantity, unit }, draft.food).grams
-  if (!grams || grams > 5000) return null
+  // Too much is still returned, so the row can say why instead of "cannot weigh".
+  if (!grams) return null
   return { ...draft, grams: String(grams), notes: [`You entered ${quantity} ${unit}`], question: null, changed: true }
 }

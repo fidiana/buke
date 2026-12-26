@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { amountLabel, ASK_KCAL, mostImportant, questionFor } from '../shared/asking.ts'
-import { answer, buildDraft, isReady, limitQuestions, typedAmount } from '../shared/draft.ts'
+import { answer, buildDraft, isReady, limitQuestions, tooMuch, typedAmount } from '../shared/draft.ts'
 import { banana, item, lettuce, oliveOil, pasta } from './fixtures.ts'
 
 const some = (food: string) => item({ spoken: `some ${food}`, food, quantity: null, unit: 'unspecified' })
@@ -136,7 +136,40 @@ describe('typedAmount', () => {
     expect(typedAmount(oil(), Number.NaN, 'tbsp')).toBeNull()
   })
 
-  it('refuses amounts too big to be one meal', () => {
-    expect(typedAmount(oil(), 30, 'cup')).toBeNull()
+  it('lets a typed amount through even when it is too much, so the row can say why', () => {
+    const typed = typedAmount(oil(), 30, 'cup')!
+    expect(tooMuch(typed)).toMatch(/^That is 6.7 kg and 60480 kcal/)
+    expect(isReady(typed)).toBe(false)
+  })
+})
+
+describe('tooMuch', () => {
+  const bananas = (quantity: number) => buildDraft('b', item({ spoken: `${quantity} bananas`, quantity }), [banana])
+
+  it('stops 50 bananas, which is more than one meal', () => {
+    const draft = bananas(50)
+    expect(tooMuch(draft)).toBe('"50 bananas" is 6.3 kg and 6111 kcal, more than one meal. Check the amount.')
+    expect(isReady(draft)).toBe(false)
+  })
+
+  it('does not print a silly number for millions', () => {
+    expect(tooMuch(bananas(5_000_000))).toBe('"5000000 bananas" is far more than one meal. Check the amount.')
+  })
+
+  it('stops too many calories even when the weight is small, like a litre of oil', () => {
+    const oil = buildDraft('oil', item({ spoken: 'a litre of olive oil', food: 'olive oil', quantity: 1, unit: 'l' }), [oliveOil])
+    expect(tooMuch(oil)).toMatch(/^"a litre of olive oil" is 1 kg and 9000 kcal/)
+  })
+
+  it('lets big but real meals through', () => {
+    expect(tooMuch(bananas(5))).toBeNull()
+    const pizza = { ...banana, per100g: { ...banana.per100g, kcal: 266 } }
+    expect(tooMuch({ ...bananas(1), food: pizza, grams: '850' })).toBeNull()
+  })
+
+  it('is fixed by changing the amount', () => {
+    const fixed = { ...bananas(50), grams: '630', changed: true }
+    expect(tooMuch(fixed)).toBeNull()
+    expect(isReady(fixed)).toBe(true)
   })
 })
