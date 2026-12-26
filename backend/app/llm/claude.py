@@ -11,6 +11,7 @@ import anthropic
 
 from app.api.errors import UserError
 from app.llm.form import ParsedItem, ParseResult
+from app.llm.guard import check, clean
 from app.llm.prompt import SYSTEM, wrap
 
 log = logging.getLogger("buke")
@@ -56,7 +57,7 @@ class ClaudeReader:
                 # A ceiling, not a target. Thinking counts toward it, so it is generous.
                 max_tokens=16000,
                 system=SYSTEM,
-                messages=[{"role": "user", "content": wrap(sentence)}],
+                messages=[{"role": "user", "content": wrap(clean(sentence))}],
                 # No temperature: current models refuse it. Effort is the setting instead.
                 output_config={"effort": self.effort},
                 # The form. The SDK turns it into a JSON schema for the model and checks the answer against it.
@@ -78,8 +79,14 @@ class ClaudeReader:
         if response.stop_reason != "end_turn" or response.parsed_output is None:
             raise UserError(NOT_READ)
 
+        found = response.parsed_output.items
+        items = check(found, sentence)
+        if len(items) < len(found):
+            # Only the count: what was said stays out of the logs.
+            log.warning("Left out %d foods that were not in the sentence", len(found) - len(items))
+
         return Reading(
-            items=response.parsed_output.items[:MAX_FOODS],
+            items=items[:MAX_FOODS],
             input_tokens=response.usage.input_tokens,
             output_tokens=response.usage.output_tokens,
         )
