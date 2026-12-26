@@ -115,13 +115,21 @@ export const nextQuestion = (drafts: Draft[], from = 0) =>
 const countable = (options: Option[]) =>
   options.every((o) => o.portion === options[0].portion) && !/^(tsp|tbsp|cup|oz|g|ml|l|fl|serving)\b/.test(options[0].portion)
 
+/** The food in the person's own words: "some olive oil" and "a bowl of pasta" are "olive oil" and "pasta". */
+function saidName(draft: Draft): string {
+  const name = draft.item.spoken
+    .replace(/^.*?\bof\s+/i, '')
+    .replace(/^((some|a|an|the|my|few|several|little|bit|more|\d+)\s+)+/i, '')
+    .trim()
+  return (name || draft.item.food.split(',')[0]).toLowerCase()
+}
+
 /** "How much olive oil?", or "How many bananas?" when the answers are counted. */
 export function questionText(draft: Draft): string {
   const options = draft.question?.options ?? []
-  const name = (draft.food?.name ?? draft.item.food).split(',')[0].trim().toLowerCase()
   const ask = options.length && countable(options)
     ? `How many ${amountLabel({ ...options[0], quantity: 2 }).replace(/^2 /, '')}?`
-    : `How much ${name}?`
+    : `How much ${saidName(draft)}?`
   return draft.notes.includes('too much') ? `“${draft.item.spoken}” is more than one meal. ${ask}` : ask
 }
 

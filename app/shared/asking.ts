@@ -65,10 +65,26 @@ function databasePortions(food: Food): Option[] {
     .slice(0, 4)
 }
 
+/** "A few" and "several" come back as a guessed number, such as 3, so they are worth asking about. */
+export const isFew = (item: ParsedItem) => item.quantity !== null && /\b(a few|several)\b/i.test(item.spoken)
+
+/** Two, three or four of what was counted: "2 bananas", "3 slices". */
+function fewOptions(item: ParsedItem, food: Food, each: number): Option[] {
+  const parts = food.servings
+    .map((s) => ({ grams: s.grams, parts: split(s.label) }))
+    .find((s) => s.parts && Math.abs(s.grams / s.parts.count - each) < 0.5)?.parts
+  return [2, 3, 4].map((quantity) => ({ quantity, portion: parts?.portion ?? item.unit, grams: round(quantity * each) }))
+}
+
 /** Whether to ask how much of this food was eaten, and what to offer. Null means do not ask. */
 export function questionFor(item: ParsedItem, food: Food): Question | null {
   const weighed = resolvePortion(item, food).grams
-  if (item.quantity !== null && weighed !== null) return null
+  if (item.quantity !== null && weighed !== null) {
+    if (!isFew(item)) return null
+    const options = fewOptions(item, food, weighed / item.quantity)
+    const stake = kcal(food, options[2].grams - options[0].grams)
+    return stake < ASK_KCAL ? null : { options, stake, canAssume: true }
+  }
 
   if (weighed === null && item.quantity !== null) {
     const options = databasePortions(food)

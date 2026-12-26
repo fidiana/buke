@@ -1,4 +1,4 @@
-import { mostImportant, questionFor, type Option, type Question } from './asking.ts'
+import { isFew, mostImportant, questionFor, type Option, type Question } from './asking.ts'
 import { resolvePortion } from './portions.ts'
 import type { Food, ParsedItem, Unit } from './types.ts'
 
@@ -41,7 +41,8 @@ export function buildDraft(id: string, item: ParsedItem, results: Food[], alias?
     notes.push(`No ${item.brand} match found, check this food`)
   }
   // Someone who already answered for this food is not asked again: their usual amount is used.
-  const question = food && !usualOf(item, food, alias) ? questionFor(item, food) : null
+  // "A few" is still asked, because what is remembered is the weight of one, not how many.
+  const question = food && (isFew(item) || !usualOf(item, food, alias)) ? questionFor(item, food) : null
   return { id, item, foods, food, grams: portion?.grams ? String(portion.grams) : '', notes, question, changed: false, error }
 }
 
@@ -73,7 +74,9 @@ export function tooMuch(draft: Draft): string | null {
 
 /** A tapped answer: its grams become the amount, and saving remembers it as the usual one. */
 export function answer(draft: Draft, option: Option): Draft {
-  return { ...draft, grams: String(option.grams), notes: [], question: null, changed: true }
+  // For "a few", keep the count that was picked, so the remembered weight of one stays right.
+  const item = isFew(draft.item) ? { ...draft.item, quantity: option.quantity } : draft.item
+  return { ...draft, item, grams: String(option.grams), notes: [], question: null, changed: true }
 }
 
 /** Asks only about the foods that matter most; the others keep their usual amount. */

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { answer, buildDraft, limitQuestions } from '../shared/draft.ts'
+import { answer, buildDraft, gramsOf, limitQuestions } from '../shared/draft.ts'
 import type { Entry } from '../src/db.ts'
 import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, usualServing,
@@ -97,11 +97,36 @@ describe('one question at a time', () => {
     expect(summary([fifty]).ready).toHaveLength(0)
   })
 
+  it('asks about "a few", which Claude counts as 3', () => {
+    const few = item({ spoken: 'a few bananas', quantity: 3 })
+    const draft = buildDraft('b', few, [banana])
+    expect(questionText(draft)).toBe('How many bananas?')
+    expect(optionsOf(draft).map((o) => o.label)).toEqual(['2 bananas', '3 bananas', '4 bananas'])
+    // A remembered banana weight does not answer how many.
+    const alias = { key: '|banana, raw', food: banana, gramsPerUnit: { piece: 126 } }
+    expect(buildDraft('b', few, [banana], alias).question).not.toBeNull()
+    expect(buildDraft('b', item({ spoken: '3 bananas', quantity: 3 }), [banana]).question).toBeNull()
+  })
+
+  it('never remembers a wrong weight for one banana', () => {
+    // Saving remembers grams / quantity for the unit that was said.
+    const few = buildDraft('b', item({ spoken: 'a few bananas', quantity: 3 }), [banana])
+    const four = answer(few, few.question!.options[2])
+    expect(gramsOf(four)! / four.item.quantity!).toBe(126)
+  })
+
   it('does not remember the weight of 50 bananas after a smaller answer', () => {
     const [fifty] = prepare([buildDraft('b', item({ spoken: '50 bananas', quantity: 50 }), [banana])])
     const two = answer(fifty, fifty.question!.options[2])
     expect(two.grams).toBe('252')
     expect(two.item).toMatchObject({ quantity: null, unit: 'unspecified' })
+  })
+
+  it('asks in the words that were said, not the database name', () => {
+    const usda = { ...oliveOil, name: 'Oil, olive, salad or cooking' }
+    expect(questionText(buildDraft('o', some('olive oil'), [usda]))).toBe('How much olive oil?')
+    const bowl = item({ spoken: 'a bowl of pasta', food: 'pasta, cooked', unit: 'bowl' })
+    expect(questionText(buildDraft('p', bowl, [pasta]))).toBe('How much pasta?')
   })
 
   it('leaves out foods that were not found, so the summary can name them', () => {
