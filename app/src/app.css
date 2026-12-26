@@ -74,3 +74,8 @@
   opacity: 0.6;
   cursor: default;
 }
+
+/* The pages slide inside this panel. Focusing a button mid-slide made the browser scroll it sideways, and it stayed. */
+.bk-app .bk-panel {
+  overflow: clip;
+}
