@@ -606,12 +606,13 @@ body {
   padding: 0 3px;
 }
 .bk-app .bk-option {
-  height: 58px;
-  padding-bottom: 5px;
+  min-height: 58px;
+  padding: 5px 4px 10px;
   background: var(--bk-lilac);
   border-radius: var(--bk-corner);
   box-shadow: inset 0 -5px 0 var(--bk-violet), var(--bk-outline);
-  font: 400 23px/1.25 var(--bk-display);
+  font: 400 21px/1 var(--bk-display);
+  overflow-wrap: anywhere;
 }
 
 /* ---- Food ---- */
