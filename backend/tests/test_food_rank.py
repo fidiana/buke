@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.foods.rank import rank, words
+from app.foods.rank import rank, usda_name, usda_wording, without_cooking, words
 from tests.foods import BANANA, KETCHUP, named
 
 
@@ -77,3 +77,50 @@ def test_the_same_food_found_twice_is_kept_once():
 def test_words_ignore_accents_case_and_plurals():
     assert words("Crème Fraîche, 30% FAT") == ["creme", "fraiche", "30%", "fat"]
     assert words("Berries, Peaches, Glass, Oatmeal") == ["berry", "peach", "glass", "oat"]
+
+
+# Real USDA names on 26 December. "Sauteed veggies" was logged as the frozen, uncooked ones.
+@pytest.mark.parametrize(
+    "query, names",
+    [
+        (
+            "vegetables, mixed, sauteed",
+            [
+                "Vegetables, mixed, frozen, unprepared",
+                "Vegetables, mixed, canned, drained solids",
+                "Classic mixed vegetables, frozen, cooked, no added fat",
+                "Classic mixed vegetables, canned, cooked, fat added, NS as to fat type",
+                "Classic mixed vegetables, frozen, cooked, fat added, NS as to fat type",
+            ],
+        ),
+        (
+            "broccoli, sauteed",
+            [
+                "Broccoli, raw",
+                "Broccoli raab, cooked",
+                "Broccoli, fresh, cooked, no added fat",
+                "Broccoli, fresh, cooked, fat added, NS as to fat type",
+            ],
+        ),
+        ("onions, sauteed", ["Onions, raw", "Onions, cooked, fat added", "Onions, yellow, sauteed"]),
+        ("carrots, steamed", ["Carrots, raw", "Carrots, glazed, cooked", "Carrots, fresh, cooked, no added fat"]),
+        (
+            "chicken thigh, meat only, grilled",
+            [
+                "Chicken, broilers or fryers, thigh, meat only, raw",
+                "Chicken, broilers or fryers, thigh, meat only, cooked, roasted",
+            ],
+        ),
+    ],
+)
+def test_a_cooked_food_is_not_answered_with_a_raw_one(query, names):
+    assert rank([named(name) for name in names], query, None)[0].name == names[-1]
+
+
+def test_searches_in_the_words_the_database_uses():
+    assert usda_wording("broccoli, sautéed") == "broccoli, cooked, fat added"
+    assert usda_wording("carrots, steamed") == "carrots, cooked, no added fat"
+    assert usda_wording("banana, raw") == "banana, raw"
+    assert usda_name("Zucchini, sauteed") == "summer squash, sauteed"
+    assert usda_name("zucchini bread") == "zucchini bread"
+    assert without_cooking("dumplings, steamed") == "dumplings, cooked"

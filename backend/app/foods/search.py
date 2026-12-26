@@ -14,7 +14,7 @@ import httpx2
 
 from app.api.errors import UserError
 from app.foods.nutrients import Micros, micros_from_off, micros_from_usda
-from app.foods.rank import rank
+from app.foods.rank import COOKED, has_main_word, rank, usda_name, usda_wording, without_cooking, words
 from app.foods.records import Food, from_off, from_usda, portions_from_usda
 
 log = logging.getLogger("buke")
@@ -85,10 +85,15 @@ class FoodSearch:
         if cached and self.clock() - cached[0] < DAY:
             return cached[1]
 
+        if not brand:
+            query = usda_name(query)
         if brand:
             lookups = [self.off(full), self.usda(full, ["Branded"])]
         else:
-            lookups = [self.usda(query, ["Survey (FNDDS)"]), self.usda(query, ["Foundation", "SR Legacy"])]
+            lookups = [
+                self.usda(usda_wording(query), ["Survey (FNDDS)"]),
+                self.usda(query, ["Foundation", "SR Legacy"]),
+            ]
         # return_exceptions: a failed database gives back its error instead of cancelling the others.
         results = await asyncio.gather(*lookups, return_exceptions=True)
         found = [food for result in results if isinstance(result, list) for food in result]
@@ -104,6 +109,16 @@ class FoodSearch:
             try:
                 found = await self.off(query)
             except SourceFailed:
+                pass
+
+        # The best match is another food, such as steamed oysters for "dumplings, steamed": the way of cooking led the
+        # search astray, so ask without it.
+        cooked = not brand and COOKED & set(words(query))
+        if cooked and found and not has_main_word(rank(found, query, None)[0], query):
+            try:
+                more = await self.usda(without_cooking(query), ["Survey (FNDDS)", "Foundation", "SR Legacy"])
+                found = [food for food in more if has_main_word(food, query)] or found
+            except (SourceFailed, UserError):
                 pass
 
         ranked = rank(found, query, brand)[:SHOWN]
