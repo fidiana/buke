@@ -74,8 +74,8 @@ export function tooMuch(draft: Draft): string | null {
 
 /** A tapped answer: its grams become the amount, and saving remembers it as the usual one. */
 export function answer(draft: Draft, option: Option): Draft {
-  // For "a few", keep the count that was picked, so the remembered weight of one stays right.
-  const item = isFew(draft.item) ? { ...draft.item, quantity: option.quantity } : draft.item
+  // When the answer is a count, keep the one that was picked, so the remembered weight of one stays right.
+  const item = isFew(draft.item) || draft.question?.counted ? { ...draft.item, quantity: option.quantity } : draft.item
   return { ...draft, item, grams: String(option.grams), notes: [], question: null, changed: true }
 }
 

@@ -2,8 +2,8 @@
  * Turns Bukë's own data into what the design's components show, and decides which question comes next.
  * Kept apart from App.tsx so it can be tested without a browser.
  */
-import { amountLabel, questionFor, type Option } from '../shared/asking.ts'
-import { isReady, tooMuch, type Draft } from '../shared/draft.ts'
+import { amountLabel, questionFor, saidCaloriesQuestion, type Option } from '../shared/asking.ts'
+import { gramsOf, isReady, tooMuch, type Draft } from '../shared/draft.ts'
 import { scale } from '../shared/nutrition.ts'
 import { resolvePortion } from '../shared/portions.ts'
 import type { Food } from '../shared/types.ts'
@@ -97,10 +97,15 @@ export function weightText(weights: { date: string; kg: number }[]): { now: stri
 /**
  * Gets the foods read from a sentence ready for the questions.
  * An amount too big for one meal is asked again like a food with no amount, so it is answered with buttons too.
+ * Calories said that are far from the database's are asked about as an amount. The number said is never logged.
  */
 export function prepare(drafts: Draft[]): Draft[] {
   return drafts.map((draft) => {
-    if (!draft.food || !tooMuch(draft)) return draft
+    if (!draft.food) return draft
+    if (!tooMuch(draft)) {
+      const question = saidCaloriesQuestion(draft.item, draft.food, gramsOf(draft) ?? 0)
+      return question ? { ...draft, question, notes: ['other calories'] } : draft
+    }
     // The amount said is dropped, or the answer would be remembered as the weight of 50 bananas.
     const item = { ...draft.item, quantity: null, unit: 'unspecified' as const }
     const question = questionFor(item, draft.food) ?? { options: [], stake: 0, canAssume: false }
@@ -119,6 +124,8 @@ const countable = (options: Option[]) =>
 function saidName(draft: Draft): string {
   const name = draft.item.spoken
     .replace(/^.*?\bof\s+/i, '')
+    // "rice, about 200 calories" is just "rice".
+    .replace(/\s*(,|\(|\b(which|that|with|at|for|about|is)\b|(?=\d)).*?\d+\s*(k?cals?|calories)\b.*$/i, '')
     .replace(/^((some|a|an|the|my|few|several|little|bit|more|\d+)\s+)+/i, '')
     .trim()
   return (name || draft.item.food.split(',')[0]).toLowerCase()
@@ -130,6 +137,10 @@ export function questionText(draft: Draft): string {
   const ask = options.length && countable(options)
     ? `How many ${amountLabel({ ...options[0], quantity: 2 }).replace(/^2 /, '')}?`
     : `How much ${saidName(draft)}?`
+  if (draft.notes.includes('other calories') && draft.food) {
+    const real = Math.round((Number(draft.grams) * draft.food.per100g.kcal) / 100)
+    return `That is about ${real} calories, not ${draft.item.saidKcal}. ${ask}`
+  }
   return draft.notes.includes('too much') ? `“${draft.item.spoken}” is more than one meal. ${ask}` : ask
 }
 

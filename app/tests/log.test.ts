@@ -135,3 +135,52 @@ describe('one question at a time', () => {
     expect(summary([missing])).toEqual({ ready: [], missed: ['some zzz'] })
   })
 })
+
+describe('calories the person said', () => {
+  const read = (over: Parameters<typeof item>[0], food = banana, alias?: Parameters<typeof buildDraft>[3]) =>
+    prepare([buildDraft('x', item(over), [food], alias)])[0]
+
+  it('asks how much when a banana is said to be 10 calories', () => {
+    const draft = read({ spoken: 'a banana which is 10 calories', saidKcal: 10 })
+    expect(questionText(draft)).toBe('That is about 122 calories, not 10. How many bananas?')
+    expect(optionsOf(draft).map((o) => o.label)).toEqual(['½ banana', '1 banana', '2 bananas'])
+    expect(summary([draft]).ready).toHaveLength(0)
+  })
+
+  it('logs the amount that was picked, and remembers the right weight for one', () => {
+    const draft = read({ saidKcal: 10 })
+    const half = answer(draft, draft.question!.options[0])
+    expect(gramsOf(half)).toBe(63)
+    expect(gramsOf(half)! / half.item.quantity!).toBe(126)
+    expect(summary([half]).ready).toHaveLength(1)
+  })
+
+  it('offers the count that was said among the answers', () => {
+    const draft = read({ spoken: '3 bananas', quantity: 3, saidKcal: 50 })
+    expect(optionsOf(draft).map((o) => o.label)).toEqual(['2 bananas', '3 bananas', '6 bananas'])
+  })
+
+  it('does not ask when the number is close, or right for each one', () => {
+    expect(read({ saidKcal: 105 }).question).toBeNull()
+    expect(read({ saidKcal: 170 }).question).toBeNull()
+    expect(read({ quantity: 3, saidKcal: 120 }).question).toBeNull()
+    expect(read({}).question).toBeNull()
+  })
+
+  it('does not ask about an amount that was weighed', () => {
+    expect(read({ spoken: '200 g of banana', quantity: 200, unit: 'g', saidKcal: 10 }).question).toBeNull()
+  })
+
+  it('asks with no amount said too, without the calories in the name', () => {
+    const some = { spoken: 'some rice, about 900 calories', food: 'rice', quantity: null, unit: 'unspecified' as const, saidKcal: 900 }
+    expect(questionText(read(some, pasta))).toBe('That is about 220 calories, not 900. How much rice?')
+    expect(questionText(read({ ...some, spoken: '900 calories of rice' }, pasta))).toMatch(/How much rice\?$/)
+  })
+
+  it('keeps the usual weight of someone who corrected it before', () => {
+    const alias = { key: '|banana, raw', food: banana, gramsPerUnit: { piece: 110 } }
+    const draft = read({ saidKcal: 10 }, banana, alias)
+    expect(draft.question!.options.map((o) => o.grams)).toEqual([55, 110, 220])
+    expect(optionsOf(draft)[1].label).toBe('1 banana')
+  })
+})
