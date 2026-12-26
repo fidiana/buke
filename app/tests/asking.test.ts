@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
-import { ASK_KCAL, mostImportant, questionFor } from '../shared/asking.ts'
+import { amountLabel, ASK_KCAL, mostImportant, questionFor } from '../shared/asking.ts'
+import { answer, buildDraft, isReady, limitQuestions } from '../shared/draft.ts'
 import { banana, item, lettuce, oliveOil, pasta } from './fixtures.ts'
 
 const some = (food: string) => item({ spoken: `some ${food}`, food, quantity: null, unit: 'unspecified' })
@@ -67,5 +68,53 @@ describe('mostImportant', () => {
   it('always keeps questions that have to be answered', () => {
     const items = [asked(500), asked(400), asked(300), asked(0, false)]
     expect(mostImportant(items).map((i) => i.question!.stake)).toEqual([500, 400, 0])
+  })
+})
+
+describe('amountLabel', () => {
+  it('writes amounts the way people say them', () => {
+    expect(amountLabel({ quantity: 0.5, portion: 'cup, cooked', grams: 70 })).toBe('½ cup, cooked')
+    expect(amountLabel({ quantity: 2, portion: 'cup, cooked', grams: 280 })).toBe('2 cups, cooked')
+    expect(amountLabel({ quantity: 2, portion: 'tbsp', grams: 28 })).toBe('2 tbsp')
+    expect(amountLabel({ quantity: 2, portion: 'leaf', grams: 16 })).toBe('2 leaves')
+    expect(amountLabel({ quantity: 1, portion: 'banana', grams: 126 })).toBe('1 banana')
+  })
+})
+
+describe('answering', () => {
+  const oil = () => buildDraft('oil', some('olive oil'), [oliveOil])
+
+  it('is not ready to save until the question is answered', () => {
+    const draft = oil()
+    expect(draft.question).not.toBeNull()
+    expect(isReady(draft)).toBe(false)
+    const answered = answer(draft, draft.question!.options[2])
+    expect(answered.grams).toBe('28')
+    expect(answered.question).toBeNull()
+    expect(isReady(answered)).toBe(true)
+  })
+
+  it('counts an answer as a change, so saving remembers it as the usual amount', () => {
+    const draft = oil()
+    expect(answer(draft, draft.question!.options[0]).changed).toBe(true)
+  })
+
+  it('does not ask again once there is a usual amount', () => {
+    const alias = { key: '|olive oil', food: oliveOil, gramsPerUnit: { unspecified: 14 } }
+    const draft = buildDraft('oil', some('olive oil'), [oliveOil], alias)
+    expect(draft.question).toBeNull()
+    expect(draft.grams).toBe('14')
+  })
+
+  it('lets lettuce through without a question', () => {
+    expect(isReady(buildDraft('lettuce', some('lettuce, raw'), [lettuce]))).toBe(true)
+  })
+
+  it('drops the questions that matter least, keeping their usual amount', () => {
+    const foods = ['a', 'b', 'c', 'd'].map((id) => buildDraft(id, some('olive oil'), [oliveOil]))
+    foods[3] = buildDraft('d', some('lettuce, raw'), [{ ...lettuce, per100g: { ...lettuce.per100g, kcal: 500 } }])
+    const kept = limitQuestions(foods)
+    expect(kept.map((d) => d.question !== null)).toEqual([true, true, true, false])
+    expect(kept[3].grams).toBe('18')
   })
 })

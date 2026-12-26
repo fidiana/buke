@@ -1,5 +1,6 @@
 import { useState } from 'react'
-import { gramsOf, portionFor, type Draft } from '../../shared/draft.ts'
+import { amountLabel, questionFor } from '../../shared/asking.ts'
+import { answer, gramsOf, portionFor, type Draft } from '../../shared/draft.ts'
 import { scale } from '../../shared/nutrition.ts'
 import { searchFoods } from '../api.ts'
 import { Icon } from '../components/Icon.tsx'
@@ -13,15 +14,23 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
   const [query, setQuery] = useState([draft.item.brand, draft.item.food].filter(Boolean).join(' '))
   const [searching, setSearching] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
-  const grams = gramsOf(draft)
+  // While a question is open no amount or calories are shown, so they do not steer the answer.
+  const grams = draft.question ? null : gramsOf(draft)
   const kcal = draft.food && grams ? Math.round(scale(draft.food.per100g, grams).kcal) : null
-  const problem = !draft.food ? (draft.error ?? 'Not found. Tap to search.') : !grams ? 'How much? Tap to enter grams.' : null
+  const problem = !draft.food
+    ? (draft.error ?? 'Not found. Tap to search.')
+    : draft.question
+      ? 'How much did you have?'
+      : !grams
+        ? 'How much? Tap to enter grams.'
+        : null
 
   const choose = (id: string, foods = draft.foods) => {
     const food = foods.find((f) => f.id === id) ?? null
     // Recalculate the weight, because each food has its own portion sizes.
     const portion = food && portionFor(draft.item, food)
-    onChange({ ...draft, foods, food, grams: portion?.grams ? String(portion.grams) : draft.grams, notes: portion?.note ? [portion.note] : [], changed: true, error: null })
+    const question = food && questionFor(draft.item, food)
+    onChange({ ...draft, foods, food, grams: portion?.grams ? String(portion.grams) : draft.grams, notes: portion?.note ? [portion.note] : [], question, changed: true, error: null })
   }
 
   const search = async () => {
@@ -49,6 +58,19 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
         </span>
         <span className="shrink-0"><span className="text-2xl">{kcal ?? '?'}</span> kcal</span>
       </button>
+      {draft.question && (
+        <div role="group" aria-label={`How much: ${draft.item.spoken}`} className="flex flex-wrap gap-2 pb-2">
+          {draft.question.options.map((option, i) => (
+            <button key={i} type="button" onClick={() => onChange(answer(draft, option))} className="min-h-11 cursor-pointer rounded-md border-2 border-ink bg-mint-100 px-3">
+              {amountLabel(option)}
+            </button>
+          ))}
+          {/* Other opens the grams field below; typing an amount there answers the question too. */}
+          <button type="button" aria-expanded={open} onClick={() => { if (!open) onToggle() }} className="min-h-11 cursor-pointer rounded-md border-2 border-ink bg-pink-100 px-3">
+            Other
+          </button>
+        </div>
+      )}
       {open && (
         <div className="flex flex-col gap-2 pb-2">
           <div className="text-lg">You said: "{draft.item.spoken}"</div>
@@ -56,7 +78,7 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
             <>
               <label className="flex items-center gap-2">
                 <span className="w-16">Grams</span>
-                <input inputMode="decimal" value={draft.grams} onChange={(e) => onChange({ ...draft, grams: e.target.value, notes: [], changed: true })} className={field} />
+                <input inputMode="decimal" value={draft.grams} onChange={(e) => onChange({ ...draft, grams: e.target.value, notes: [], question: null, changed: true })} className={field} />
               </label>
               <label className="flex items-center gap-2">
                 <span className="w-16">Food</span>

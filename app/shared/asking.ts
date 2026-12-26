@@ -102,3 +102,17 @@ export function mostImportant<T extends { question: Question | null }>(items: T[
     .slice(0, Math.max(0, MOST_QUESTIONS - must.length))
   return asked.filter((i) => must.includes(i) || may.includes(i))
 }
+
+const fractions: Record<number, string> = { 0.25: '¼', 0.5: '½', 0.75: '¾' }
+/** Units written the same for one or many. */
+const sameForMany = /^(tsp|tbsp|oz|g|ml|fl|lb|kg)\b/
+const plurals: Record<string, string> = { leaf: 'leaves', slice: 'slices', cup: 'cups', piece: 'pieces', serving: 'servings' }
+
+/** What an answer button says: "½ cup, cooked", "2 tbsp", "2 leaves". Amounts only, never calories. */
+export function amountLabel(option: Option): string {
+  const count = fractions[option.quantity] ?? String(option.quantity)
+  if (option.quantity <= 1 || sameForMany.test(option.portion)) return `${count} ${option.portion}`
+  const [first, ...rest] = option.portion.split(/(?=[ ,])/)
+  const many = plurals[first] ?? (first.endsWith('s') ? first : `${first}s`)
+  return `${count} ${[many, ...rest].join('')}`
+}

@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useRef, useState } from 'react'
-import { aliasKey, buildDraft, gramsOf, type Draft } from '../../shared/draft.ts'
+import { aliasKey, buildDraft, gramsOf, isReady, limitQuestions, type Draft } from '../../shared/draft.ts'
 import { scale, total } from '../../shared/nutrition.ts'
 import { getStatus, parseText, searchFoods, transcribe } from '../api.ts'
 import { PixelButton } from '../components/PixelButton.tsx'
@@ -63,7 +63,7 @@ export function LogModal({ date, onClose }: { date: string; onClose: () => void 
       }
     }
     if (signal.aborted) return
-    setDrafts(found)
+    setDrafts(limitQuestions(found))
     setOpen(null)
     setStep('review')
   }, [fail])
@@ -130,8 +130,9 @@ export function LogModal({ date, onClose }: { date: string; onClose: () => void 
     }
   }
 
-  const complete = drafts.length > 0 && drafts.every((d) => gramsOf(d))
-  const sum = total(drafts.flatMap((d) => { const g = gramsOf(d); return d.food && g ? [scale(d.food.per100g, g)] : [] }))
+  // ADD TO DAILY waits until every food has an amount and every question is answered.
+  const complete = drafts.length > 0 && drafts.every(isReady)
+  const sum = total(drafts.flatMap((d) => { const g = isReady(d) && gramsOf(d); return d.food && g ? [scale(d.food.per100g, g)] : [] }))
 
   return (
     <dialog ref={dialog} onCancel={(e) => { e.preventDefault(); onClose() }} aria-label="Log food"

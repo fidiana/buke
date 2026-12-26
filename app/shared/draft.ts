@@ -1,3 +1,4 @@
+import { mostImportant, questionFor, type Option, type Question } from './asking.ts'
 import { resolvePortion } from './portions.ts'
 import type { Food, ParsedItem, Unit } from './types.ts'
 
@@ -12,14 +13,18 @@ export type Draft = {
   /** Text so the field can be empty while the user types. */
   grams: string
   notes: string[]
+  /** How much was eaten, still to be answered. Null when the amount is known or a usual one is fine. */
+  question: Question | null
   changed: boolean
   error: string | null
 }
 
 export const aliasKey = (item: ParsedItem) => `${item.brand ?? ''}|${item.food}`.trim().toLowerCase()
 
+const usualOf = (item: ParsedItem, food: Food, alias?: Alias) => (alias?.food.id === food.id ? alias.gramsPerUnit[item.unit] : undefined)
+
 export function portionFor(item: ParsedItem, food: Food, alias?: Alias) {
-  const usual = alias?.food.id === food.id ? alias.gramsPerUnit[item.unit] : undefined
+  const usual = usualOf(item, food, alias)
   if (usual) return { grams: Math.round(usual * (item.quantity ?? 1) * 10) / 10, note: 'Used your usual amount' }
   return resolvePortion(item, food)
 }
@@ -35,10 +40,26 @@ export function buildDraft(id: string, item: ParsedItem, results: Food[], alias?
   if (food && item.brand && !alias && !plain(`${food.brand} ${food.name}`).includes(plain(item.brand))) {
     notes.push(`No ${item.brand} match found, check this food`)
   }
-  return { id, item, foods, food, grams: portion?.grams ? String(portion.grams) : '', notes, changed: false, error }
+  // Someone who already answered for this food is not asked again: their usual amount is used.
+  const question = food && !usualOf(item, food, alias) ? questionFor(item, food) : null
+  return { id, item, foods, food, grams: portion?.grams ? String(portion.grams) : '', notes, question, changed: false, error }
 }
 
 export function gramsOf(draft: Draft): number | null {
   const grams = Number(draft.grams.replace(',', '.'))
   return draft.food && grams > 0 && grams <= 5000 ? grams : null
 }
+
+/** A tapped answer: its grams become the amount, and saving remembers it as the usual one. */
+export function answer(draft: Draft, option: Option): Draft {
+  return { ...draft, grams: String(option.grams), notes: [], question: null, changed: true }
+}
+
+/** Asks only about the foods that matter most; the others keep their usual amount. */
+export function limitQuestions(drafts: Draft[]): Draft[] {
+  const kept = mostImportant(drafts)
+  return drafts.map((d) => (d.question && !kept.includes(d) ? { ...d, question: null } : d))
+}
+
+/** Ready to save: a food, an amount, and no question left. */
+export const isReady = (draft: Draft) => gramsOf(draft) !== null && draft.question === null
