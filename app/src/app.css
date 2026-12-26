@@ -79,3 +79,38 @@
 .bk-app .bk-panel {
   overflow: clip;
 }
+
+/* One food, opened from the notebook or the search. */
+.bk-card.bk-food-card {
+  z-index: 5;
+  font-size: 19px;
+}
+.bk-food-card .bk-card-title {
+  margin-right: 36px;
+}
+.bk-food-card .bk-heard {
+  margin-bottom: 0;
+}
+.bk-app .bk-food-card .bk-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bk-food-macros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 14px 0 2px;
+  text-align: center;
+}
+.bk-food-macros span {
+  display: block;
+}
+.bk-food-actions {
+  display: flex;
+  gap: 14px;
+  margin: 16px 3px 0;
+}
+.bk-app .bk-food-actions .bk-button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}

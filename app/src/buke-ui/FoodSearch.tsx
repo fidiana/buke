@@ -15,12 +15,14 @@ interface Props {
   loading?: boolean;
   initialQuery?: string;
   onSearch: (query: string) => void;
-  /** Called on every tap: add the food, or take it out again if it was just added. */
+  /** Called when a food's row is tapped, to look at it first. */
+  onOpen: (food: FoodEntry) => void;
+  /** Called when the mark at the end of the row is tapped: add the food, or take it out again if it was just added. */
   onToggle: (food: FoodEntry) => void;
   onDone: () => void;
 }
 
-export function FoodSearch({ foods, addedIds, caloriesLeft, loading = false, initialQuery = '', onSearch, onToggle, onDone }: Props) {
+export function FoodSearch({ foods, addedIds, caloriesLeft, loading = false, initialQuery = '', onSearch, onOpen, onToggle, onDone }: Props) {
   const [query, setQuery] = useState(initialQuery);
   const searching = query.trim() !== '';
 
@@ -54,18 +56,22 @@ export function FoodSearch({ foods, addedIds, caloriesLeft, loading = false, ini
         {foods.map((food) => {
           const added = addedIds.includes(food.id);
           return (
-            <button key={food.id} type="button" className="bk-result" aria-pressed={added} onClick={() => onToggle(food)}>
-              <span className="bk-result-text">
-                <span className="bk-result-name">{food.name}</span>
-                <span className="bk-result-amount">{food.amount}</span>
-              </span>
-              <span className="bk-result-calories">{num(food.calories)}</span>
-              <span className="bk-result-mark">
-                <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" shapeRendering="crispEdges">
-                  <path d={added ? CHECK : PLUS} />
-                </svg>
-              </span>
-            </button>
+            <div key={food.id} className="bk-result" data-added={added || undefined}>
+              <button type="button" className="bk-result-open" onClick={() => onOpen(food)}>
+                <span className="bk-result-text">
+                  <span className="bk-result-name">{food.name}</span>
+                  <span className="bk-result-amount">{food.amount}</span>
+                </span>
+                <span className="bk-result-calories">{num(food.calories)}</span>
+              </button>
+              <button type="button" className="bk-result-add" aria-label={`Add ${food.name}`} aria-pressed={added} onClick={() => onToggle(food)}>
+                <span className="bk-result-mark">
+                  <svg viewBox="0 0 14 14" width="14" height="14" aria-hidden="true" shapeRendering="crispEdges">
+                    <path d={added ? CHECK : PLUS} />
+                  </svg>
+                </span>
+              </button>
+            </div>
           );
         })}
         {searching && !loading && foods.length === 0 && (

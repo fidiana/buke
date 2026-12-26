@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { answer, buildDraft, gramsOf, limitQuestions } from '../shared/draft.ts'
+import { nextGrams } from '../src/amount.ts'
 import type { Entry } from '../src/db.ts'
 import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, usualServing,
@@ -182,5 +183,19 @@ describe('calories the person said', () => {
     const draft = read({ saidKcal: 10 }, banana, alias)
     expect(draft.question!.options.map((o) => o.grams)).toEqual([55, 110, 220])
     expect(optionsOf(draft)[1].label).toBe('1 banana')
+  })
+})
+
+describe('changing an amount', () => {
+  it('moves to round numbers, in bigger steps for bigger amounts', () => {
+    expect([nextGrams(126, 1, 97), nextGrams(126, -1, 97)]).toEqual([130, 120])
+    expect([nextGrams(14, 1, 900), nextGrams(20, -1, 900), nextGrams(4.7, -1, 900)]).toEqual([15, 19, 4])
+    expect(nextGrams(300, 1, 97)).toBe(325)
+  })
+
+  it('stops at one gram and at more than one meal', () => {
+    expect(nextGrams(1, -1, 97)).toBe(1)
+    expect(nextGrams(325, 1, 900)).toBe(325)
+    expect(nextGrams(5000, 1, 20)).toBe(5000)
   })
 })

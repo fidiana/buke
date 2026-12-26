@@ -11,6 +11,7 @@ interface Props {
   onCancel: () => void;
   onDoneTalking: () => void;
   onSearch: (query: string) => void;
+  onOpenFood: (food: FoodEntry) => void;
   onToggleFood: (food: FoodEntry) => void;
   onTakePhoto: () => void;
   onAnswer: (optionId: string) => void;
@@ -26,6 +27,7 @@ export function LogCard({
   onCancel,
   onDoneTalking,
   onSearch,
+  onOpenFood,
   onToggleFood,
   onTakePhoto,
   onAnswer,
@@ -86,6 +88,7 @@ export function LogCard({
           loading={step.loading}
           caloriesLeft={caloriesLeft}
           onSearch={onSearch}
+          onOpen={onOpenFood}
           onToggle={onToggleFood}
           onDone={onCancel}
         />

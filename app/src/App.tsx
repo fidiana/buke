@@ -2,9 +2,10 @@ import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aliasKey, answer, buildDraft, limitQuestions, type Draft } from '../shared/draft.ts'
 import { getStatus, parseText, searchFoods, transcribe } from './api.ts'
-import { BukeShell, Food, GoalsPage, LogCard, Today, type AmountOption, type Goals, type LogStep } from './buke-ui/index.ts'
+import { BukeShell, Food, GoalsPage, LogCard, Today, type AmountOption, type FoodEntry, type Goals, type LogStep } from './buke-ui/index.ts'
 import { Camera } from './Camera.tsx'
-import { addEntries, addFood, dayKey, db, removeEntry, shiftDay } from './db.ts'
+import { addEntries, addFood, dayKey, db, removeEntry, setGrams, shiftDay } from './db.ts'
+import { FoodCard } from './FoodCard.tsx'
 import { goals as startingGoals } from './goals.ts'
 import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, weekOf,
@@ -45,6 +46,8 @@ export function App() {
   const [step, setStep] = useState<LogStep>({ kind: 'closed' })
   const [flow, setFlow] = useState<Flow>({ kind: 'none' })
   const [microsOpen, setMicrosOpen] = useState(false)
+  /** The food whose pop-up is open: one in the log, or a search result not added yet. */
+  const [opened, setOpened] = useState<{ from: 'food' | 'search'; entryId?: string; pick?: Pick } | null>(null)
 
   const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('createdAt'), [date]) ?? []
   const week = useLiveQuery(() => db.entries.where('date').between(shiftDay(date, -6), date, true, true).toArray(), [date]) ?? []
@@ -84,6 +87,7 @@ export function App() {
   const close = () => {
     restart()
     clearTimeout(typing.current)
+    setOpened(null)
     setStep({ kind: 'closed' })
     setFlow({ kind: 'none' })
   }
@@ -212,6 +216,8 @@ export function App() {
     }, 250)
   }
 
+  const showAdded = () => setStep((now) => (now.kind === 'search' ? { ...now, addedIds: [...added.current.keys()] } : now))
+
   const toggle = async (food: { id: string }) => {
     const entryId = added.current.get(food.id)
     if (entryId) {
@@ -222,7 +228,45 @@ export function App() {
       if (!pick) return
       added.current.set(food.id, await addFood(pick.food, pick.grams, date))
     }
-    setStep((now) => (now.kind === 'search' ? { ...now, addedIds: [...added.current.keys()] } : now))
+    showAdded()
+  }
+
+  // ---- One food's pop-up ----
+  const openResult = (food: { id: string }) => {
+    const entryId = added.current.get(food.id)
+    setOpened(entryId ? { from: 'search', entryId } : { from: 'search', pick: picks.current.get(food.id) })
+  }
+
+  const foodCard = (from: 'food' | 'search') => {
+    if (opened?.from !== from) return null
+    const { pick } = opened
+    const entry = entries.find((e) => e.id === opened.entryId)
+    const food = entry ?? pick?.food
+    if (!food) return null
+    return (
+      <FoodCard
+        key={entry?.id ?? food.foodId}
+        name={food.name}
+        per100g={food.per100g}
+        grams={entry?.grams ?? pick!.grams}
+        serving={entry ? undefined : pick!.entry.amount}
+        logged={!!entry}
+        onClose={() => setOpened(null)}
+        onRemove={async () => {
+          setOpened(null)
+          if (!entry) return
+          await removeEntry(entry.id)
+          for (const [id, entryId] of added.current) if (entryId === entry.id) added.current.delete(id)
+          showAdded()
+        }}
+        onSave={async (grams) => {
+          setOpened(null)
+          if (entry) return void (grams !== entry.grams && (await setGrams(entry, grams)))
+          added.current.set(pick!.entry.id, await addFood(pick!.food, grams, date))
+          showAdded()
+        }}
+      />
+    )
   }
 
   // ---- Answers to the card's buttons ----
@@ -243,6 +287,12 @@ export function App() {
     if (action === 'type') return void openSearch()
     close()
     if (action === 'food') setPage(1)
+  }
+
+  /** An added search result shows the amount that was logged, which can differ from the usual serving. */
+  const asLogged = (food: FoodEntry) => {
+    const entry = entries.find((e) => e.id === added.current.get(food.id))
+    return entry && entry.grams !== picks.current.get(food.id)?.grams ? { ...entryToFood(entry), id: food.id } : food
   }
 
   const chooseDay = () => {
@@ -271,30 +321,34 @@ export function App() {
           }}
           onOpenFood={() => setPage(1)}
           card={
-            flow.kind === 'sentence' ? (
-              <SentenceCard
-                onCancel={close}
-                onDone={(sentence) => {
-                  const signal = restart()
-                  understand(sentence, signal).catch((reason) => {
-                    if (!signal.aborted) tell(message(reason), ['say', 'type'])
-                  })
-                }}
-              />
-            ) : (
-              <LogCard
-                key={step.kind}
-                step={step}
-                caloriesLeft={Math.max(0, goals.calories - eaten)}
-                viewfinder={<Camera />}
-                onCancel={close}
-                onDoneTalking={() => recording.current?.stop()}
-                onSearch={search}
-                onToggleFood={(food) => void toggle(food)}
-                onTakePhoto={() => tell('Reading photos is not on the server yet. Say or type your food instead.', ['type', 'ok'])}
-                onAnswer={onAnswer}
-              />
-            )
+            <>
+              {flow.kind === 'sentence' ? (
+                <SentenceCard
+                  onCancel={close}
+                  onDone={(sentence) => {
+                    const signal = restart()
+                    understand(sentence, signal).catch((reason) => {
+                      if (!signal.aborted) tell(message(reason), ['say', 'type'])
+                    })
+                  }}
+                />
+              ) : (
+                <LogCard
+                  key={step.kind}
+                  step={step.kind === 'search' ? { ...step, foods: step.foods.map(asLogged) } : step}
+                  caloriesLeft={Math.max(0, goals.calories - eaten)}
+                  viewfinder={<Camera />}
+                  onCancel={close}
+                  onDoneTalking={() => recording.current?.stop()}
+                  onSearch={search}
+                  onOpenFood={openResult}
+                  onToggleFood={(food) => void toggle(food)}
+                  onTakePhoto={() => tell('Reading photos is not on the server yet. Say or type your food instead.', ['type', 'ok'])}
+                  onAnswer={onAnswer}
+                />
+              )}
+              {foodCard('search')}
+            </>
           }
         />
       }
@@ -302,6 +356,7 @@ export function App() {
         <>
           <Food
             foods={foods}
+            onOpen={(food) => setOpened({ from: 'food', entryId: food.id })}
             action={
               <button type="button" className="bk-button bk-button-lilac" onClick={() => setMicrosOpen(true)}>
                 See micronutrients
@@ -309,6 +364,7 @@ export function App() {
             }
           />
           {microsOpen && <MicrosCard entries={entries} onClose={() => setMicrosOpen(false)} />}
+          {foodCard('food')}
         </>
       }
       goals={
