@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { amountLabel, ASK_KCAL, mostImportant, questionFor } from '../shared/asking.ts'
-import { answer, buildDraft, isReady, limitQuestions } from '../shared/draft.ts'
+import { answer, buildDraft, isReady, limitQuestions, typedAmount } from '../shared/draft.ts'
 import { banana, item, lettuce, oliveOil, pasta } from './fixtures.ts'
 
 const some = (food: string) => item({ spoken: `some ${food}`, food, quantity: null, unit: 'unspecified' })
@@ -116,5 +116,27 @@ describe('answering', () => {
     const kept = limitQuestions(foods)
     expect(kept.map((d) => d.question !== null)).toEqual([true, true, true, false])
     expect(kept[3].grams).toBe('18')
+  })
+})
+
+describe('typedAmount', () => {
+  const oil = () => buildDraft('oil', some('olive oil'), [oliveOil])
+
+  it('weighs a number and a unit typed under Other', () => {
+    const typed = typedAmount(oil(), 3, 'tbsp')!
+    expect(typed.grams).toBe('42')
+    expect(typed.question).toBeNull()
+    expect(typed.changed).toBe(true)
+    expect(typed.notes).toEqual(['You entered 3 tbsp'])
+  })
+
+  it('refuses a unit the food cannot be weighed in, or no number', () => {
+    expect(typedAmount(oil(), 2, 'slice')).toBeNull()
+    expect(typedAmount(oil(), 0, 'tbsp')).toBeNull()
+    expect(typedAmount(oil(), Number.NaN, 'tbsp')).toBeNull()
+  })
+
+  it('refuses amounts too big to be one meal', () => {
+    expect(typedAmount(oil(), 30, 'cup')).toBeNull()
   })
 })

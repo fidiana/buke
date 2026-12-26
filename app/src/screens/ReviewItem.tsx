@@ -1,7 +1,8 @@
 import { useState } from 'react'
 import { amountLabel, questionFor } from '../../shared/asking.ts'
-import { answer, gramsOf, portionFor, type Draft } from '../../shared/draft.ts'
+import { answer, gramsOf, portionFor, typedAmount, type Draft } from '../../shared/draft.ts'
 import { scale } from '../../shared/nutrition.ts'
+import { units, type Unit } from '../../shared/types.ts'
 import { searchFoods } from '../api.ts'
 import { Icon } from '../components/Icon.tsx'
 import { foodIcon } from '../foodIcon.ts'
@@ -9,11 +10,23 @@ import { foodIcon } from '../foodIcon.ts'
 type Props = { draft: Draft; open: boolean; onToggle: () => void; onChange: (draft: Draft) => void; onRemove: () => void }
 
 const field = 'min-h-11 w-full min-w-0 rounded-md border-2 border-ink bg-white/60 px-2'
+/** Units for a typed amount. Grams have their own field. */
+const typedUnits = units.filter((u) => u !== 'g' && u !== 'unspecified')
+const isTypedUnit = (text: string | undefined): text is Unit => typedUnits.some((u) => u === text)
+
+/** Starts on the unit the question offered or the person said, so "3" is often all there is to type. */
+function startingUnit(draft: Draft): Unit {
+  const offered = draft.question?.options[0]?.portion
+  if (isTypedUnit(offered)) return offered
+  return isTypedUnit(draft.item.unit) ? draft.item.unit : 'serving'
+}
 
 export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props) {
   const [query, setQuery] = useState([draft.item.brand, draft.item.food].filter(Boolean).join(' '))
   const [searching, setSearching] = useState(false)
   const [message, setMessage] = useState<string | null>(null)
+  const [amount, setAmount] = useState('')
+  const [unit, setUnit] = useState<Unit>(() => startingUnit(draft))
   // While a question is open no amount or calories are shown, so they do not steer the answer.
   const grams = draft.question ? null : gramsOf(draft)
   const kcal = draft.food && grams ? Math.round(scale(draft.food.per100g, grams).kcal) : null
@@ -31,6 +44,12 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
     const portion = food && portionFor(draft.item, food)
     const question = food && questionFor(draft.item, food)
     onChange({ ...draft, foods, food, grams: portion?.grams ? String(portion.grams) : draft.grams, notes: portion?.note ? [portion.note] : [], question, changed: true, error: null })
+  }
+
+  const applyAmount = () => {
+    const next = typedAmount(draft, Number(amount.replace(',', '.')), unit)
+    setMessage(next ? null : `Cannot weigh ${unit} of this food. Enter grams instead.`)
+    if (next) onChange(next)
   }
 
   const search = async () => {
@@ -65,7 +84,7 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
               {amountLabel(option)}
             </button>
           ))}
-          {/* Other opens the grams field below; typing an amount there answers the question too. */}
+          {/* Other opens the fields below: grams, or a number and a unit. Either answers the question. */}
           <button type="button" aria-expanded={open} onClick={() => { if (!open) onToggle() }} className="min-h-11 cursor-pointer rounded-md border-2 border-ink bg-pink-100 px-3">
             Other
           </button>
@@ -80,6 +99,14 @@ export function ReviewItem({ draft, open, onToggle, onChange, onRemove }: Props)
                 <span className="w-16">Grams</span>
                 <input inputMode="decimal" value={draft.grams} onChange={(e) => onChange({ ...draft, grams: e.target.value, notes: [], question: null, changed: true })} className={field} />
               </label>
+              <form className="flex items-center gap-2" onSubmit={(e) => { e.preventDefault(); if (amount.trim()) applyAmount() }}>
+                <span className="w-16 shrink-0">Or</span>
+                <input aria-label="Amount" inputMode="decimal" value={amount} onChange={(e) => setAmount(e.target.value)} placeholder="3" className={`${field} w-20 flex-none`} />
+                <select aria-label="Unit" value={unit} onChange={(e) => setUnit(e.target.value as Unit)} className={field}>
+                  {typedUnits.map((u) => <option key={u} value={u}>{u}</option>)}
+                </select>
+                <button type="submit" className="min-h-11 shrink-0 cursor-pointer rounded-md border-2 border-ink bg-mint-100 px-3">Use</button>
+              </form>
               <label className="flex items-center gap-2">
                 <span className="w-16">Food</span>
                 <select aria-label="Food" value={draft.food.id} onChange={(e) => choose(e.target.value)} className={field}>

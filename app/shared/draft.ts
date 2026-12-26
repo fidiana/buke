@@ -63,3 +63,11 @@ export function limitQuestions(drafts: Draft[]): Draft[] {
 
 /** Ready to save: a food, an amount, and no question left. */
 export const isReady = (draft: Draft) => gramsOf(draft) !== null && draft.question === null
+
+/** "3 tbsp" typed under Other. Null when that unit cannot be weighed for this food, such as slices of oil. */
+export function typedAmount(draft: Draft, quantity: number, unit: Unit): Draft | null {
+  if (!draft.food || !(quantity > 0)) return null
+  const grams = resolvePortion({ ...draft.item, quantity, unit }, draft.food).grams
+  if (!grams || grams > 5000) return null
+  return { ...draft, grams: String(grams), notes: [`You entered ${quantity} ${unit}`], question: null, changed: true }
+}
