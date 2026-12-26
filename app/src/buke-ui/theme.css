@@ -616,35 +616,38 @@ body {
   background: url(./icons/fade-food.svg) 0 0 / 360px 78px repeat-x;
 }
 .bk-food-list {
+  display: flow-root;
   flex: 1;
   min-height: 0;
-  padding-top: 22px;
   overflow-y: auto;
   scrollbar-width: none;
 }
-.bk-group {
-  display: grid;
-  grid-template-columns: 64px minmax(0, 1fr);
-  gap: 12px;
+/* A ruled page, starting where the gradient fades: every line of text is one 36px rule, and the empty rules go on. */
+.bk-notebook {
+  box-sizing: border-box;
+  min-height: calc(100% - 54px);
+  margin: 54px 0 0 8px;
+  padding: 0;
+  list-style: none;
+  background:
+    linear-gradient(var(--bk-pink), var(--bk-pink)) 22px 0 / 2px 100% no-repeat,
+    url(./icons/note-line.svg) 0 -3px / 12px 36px;
 }
-.bk-group-rail {
+.bk-notebook li {
   display: flex;
-  flex-direction: column;
-  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding-left: 34px;
+  font-size: 18px;
+  line-height: 36px;
 }
-.bk-group-rail img {
-  width: 64px;
-  height: 55px;
-  object-fit: contain;
+/* No line height of its own, so the smaller type cannot make a row taller than its rule. */
+.bk-notebook .bk-food-amount {
+  line-height: 0;
 }
-.bk-group-rail span {
-  flex: 1;
-  width: 3px;
-  margin: 5px 0;
-  background: repeating-linear-gradient(var(--bk-violet-deep) 0 3px, transparent 3px 10px);
-}
-.bk-group-body {
-  padding: 12px 0 18px;
+.bk-note-calories {
+  height: 36px;
+  font: 400 23px/36px var(--bk-display);
 }
 .bk-group-head {
   display: flex;
