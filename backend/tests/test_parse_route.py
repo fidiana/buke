@@ -8,7 +8,8 @@ from app.llm.claude import Reading
 from app.llm.form import ParsedItem
 from app.main import create_app
 
-BANANA = ParsedItem(spoken="a banana", food="banana, raw", brand=None, quantity=1, unit="piece", size=None, assumed=[])
+BANANA = ParsedItem(spoken="a banana", food="banana, raw", brand=None, quantity=1, unit="piece", size=None, assumed=[],
+                    said_kcal=None)  # fmt: skip
 
 
 class FakeReader:
@@ -36,7 +37,7 @@ def test_gives_back_the_foods_in_the_shape_the_app_expects():
     assert response.json() == {
         "items": [
             {"spoken": "a banana", "food": "banana, raw", "brand": None, "quantity": 1.0, "unit": "piece",
-             "size": None, "assumed": []}
+             "size": None, "assumed": [], "saidKcal": None}
         ]
     }  # fmt: skip
 

@@ -4,9 +4,9 @@ from app.llm.form import ParsedItem
 from evals.score import load, score
 
 
-def item(food, quantity=None, unit="unspecified", brand=None, assumed=()):
+def item(food, quantity=None, unit="unspecified", brand=None, assumed=(), said_kcal=None):
     return ParsedItem(spoken=food, food=food, brand=brand, quantity=quantity, unit=unit, size=None,
-                      assumed=list(assumed))  # fmt: skip
+                      assumed=list(assumed), said_kcal=said_kcal)  # fmt: skip
 
 
 CASES = {case.id: case for case in load()}
@@ -25,8 +25,8 @@ HAIKU_WHOLE_DAY = [
 
 def test_the_sentence_file_is_complete():
     cases = load()
-    assert len(cases) == 60
-    assert len({case.id for case in cases}) == 60, "every id must be different"
+    assert len(cases) == 64
+    assert len({case.id for case in cases}) == 64, "every id must be different"
     assert sum(case.source == "real" for case in cases) == 3
 
 
@@ -94,3 +94,12 @@ def test_nothing_eaten_means_an_empty_list():
 def test_a_word_that_must_not_be_there():
     result = score(CASES["plain-dates"], [item("date, medjool", 3, "piece")])
     assert not result.foods_right
+
+
+def test_a_made_up_calorie_number_is_wrong_and_a_said_one_is_right():
+    banana = CASES["kcal-banana-wrong"]
+    assert score(banana, [item("banana, raw", 1, "piece", said_kcal=10)]).all_right
+    assert "said kcal of banana, raw: got None, want 10" in score(banana, [item("banana, raw", 1, "piece")]).problems
+    # Every other sentence checks that no number was made up.
+    toast = score(CASES["toast-with-butter"], [item("bread, white"), item("butter", said_kcal=100)])
+    assert toast.problems == ["said kcal of butter: got 100.0, want none"]

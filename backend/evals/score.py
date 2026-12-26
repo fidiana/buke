@@ -24,6 +24,8 @@ class Expected:
     food_without: list[str] = field(default_factory=list)
     bad_note: list[str] = field(default_factory=list)
     optional: bool = False
+    # Calories the person said: "none" (none were said, so none may be given), "any", or a number such as "10".
+    kcal: str = "none"
 
 
 @dataclass
@@ -86,6 +88,14 @@ def amount_matches(spec: str, item: ParsedItem) -> bool:
     return False
 
 
+def kcal_matches(spec: str, item: ParsedItem) -> bool:
+    if spec == "any":
+        return True
+    if spec == "none":
+        return item.said_kcal is None
+    return item.said_kcal is not None and abs(item.said_kcal - float(spec)) < 1e-6
+
+
 def brand_matches(spec: str, item: ParsedItem) -> bool:
     if spec == "none":
         return item.brand is None
@@ -124,6 +134,8 @@ def score_answer(answer: list[Expected], items: list[ParsedItem]) -> Score:
                 problems.append(f"brand of {item.food}: got {item.brand}, want {expected.brand}")
         if expected.size is not None and item.size != expected.size:
             problems.append(f"size of {item.food}: got {item.size}, want {expected.size}")
+        if not kcal_matches(expected.kcal, item):
+            problems.append(f"said kcal of {item.food}: got {item.said_kcal}, want {expected.kcal}")
         if expected.bad_note:
             right = not any(bad in note.lower() for note in item.assumed for bad in expected.bad_note)
             notes = (notes[0] + right, notes[1] + 1)

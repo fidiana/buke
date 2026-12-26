@@ -14,7 +14,7 @@ from app.llm.form import ParsedItem, ParseResult
 pytestmark = pytest.mark.anyio
 
 EGGS = ParsedItem(spoken="two eggs", food="egg, whole, boiled", brand=None, quantity=2, unit="piece", size=None,
-                  assumed=[])  # fmt: skip
+                  assumed=[], said_kcal=None)  # fmt: skip
 
 
 class FakeClaude:

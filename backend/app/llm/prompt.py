@@ -15,7 +15,8 @@ is coffee, syrup and oat milk.
 in "assumed". Do not use this for cups or drinks without the word "glass".
 - Apply self-corrections: "two, no, three slices" means three.
 - Leave out foods the person says they did not eat. "Coffee with no sugar" has no sugar item.
-- Never give calories or any nutrition values; a food database supplies those.
+- Never estimate calories or any nutrition values; a food database supplies those. Only when the person says a \
+number of calories for a food, copy it into "saidKcal" for that food. Otherwise "saidKcal" is null.
 - "food" is a short English search term for a nutrition database, without brand or amount. Add the state when it \
 matters, such as "banana, raw", "rice, white, cooked" or "milk, whole".
 - Use database wording for basic foods. "Oatmeal" or "oats" is "oats, rolled, dry", because people weigh it dry. Use \

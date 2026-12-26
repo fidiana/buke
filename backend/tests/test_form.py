@@ -10,6 +10,7 @@ OLIVE_OIL = {
     "spoken": "some olive oil",
     "food": "oil, olive",
     "brand": None,
+    "saidKcal": None,
     "quantity": None,
     "unit": "unspecified",
     "size": None,
