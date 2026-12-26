@@ -8,6 +8,7 @@ export const item = (over: Partial<ParsedItem> = {}): ParsedItem => ({
   unit: 'piece',
   size: null,
   assumed: [],
+  saidKcal: null,
   ...over,
 })
 

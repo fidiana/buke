@@ -13,6 +13,8 @@ export const parsedItemSchema = z.object({
   unit: z.enum(units),
   size: z.enum(['small', 'medium', 'large']).nullable(),
   assumed: z.array(z.string()).describe('Short notes on anything guessed'),
+  /** Calories the person said, copied by the model. Only used to notice a mistake, never logged. */
+  saidKcal: z.number().nullable(),
 })
 export const parseResultSchema = z.object({ items: z.array(parsedItemSchema) })
 export type ParsedItem = z.infer<typeof parsedItemSchema>
