@@ -1,8 +1,12 @@
+import worklet from './microphone.worklet.js?url&no-inline'
+
 export type Recording = { stop: () => void; cancel: () => void }
 
 type Handlers = {
   /** Loudness from 0 to 1, about ten times a second. */
   onLevel: (level: number) => void
+  /** Small pieces of sound while recording, for the live words. */
+  onSound: (piece: ArrayBuffer) => void
   onDone: (audio: Blob) => void
   onSilent: () => void
 }
@@ -10,7 +14,7 @@ type Handlers = {
 const formats = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
 const speaking = 0.025
 
-export async function startRecording({ onLevel, onDone, onSilent }: Handlers): Promise<Recording> {
+export async function startRecording({ onLevel, onSound, onDone, onSilent }: Handlers): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     throw new Error('This browser cannot record here. Type it instead.')
   }
@@ -29,7 +33,16 @@ export async function startRecording({ onLevel, onDone, onSilent }: Handlers): P
   void context.resume()
   const analyser = context.createAnalyser()
   analyser.fftSize = 1024
-  context.createMediaStreamSource(stream).connect(analyser)
+  const source = context.createMediaStreamSource(stream)
+  source.connect(analyser)
+  try {
+    await context.audioWorklet.addModule(worklet)
+    const microphone = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
+    microphone.port.onmessage = (event: MessageEvent<ArrayBuffer>) => onSound(event.data)
+    source.connect(microphone)
+  } catch {
+    // No live words in this browser. The whole recording is still sent at the end.
+  }
   const samples = new Float32Array(analyser.fftSize)
 
   const started = Date.now()

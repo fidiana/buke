@@ -11,6 +11,7 @@ import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, weekOf,
   weightText, type Pick,
 } from './log.ts'
+import { listenLive, type Live } from './live.ts'
 import { MicrosCard } from './MicrosCard.tsx'
 import { startRecording, type Recording } from './recorder.ts'
 import { SentenceCard } from './SentenceCard.tsx'
@@ -156,14 +157,26 @@ export function App() {
         return setFlow({ kind: 'sentence' })
       }
       setStep({ kind: 'listening', transcript: '', level: 0 })
+      // Opened with the first sound, not while the browser is still asking to use the microphone.
+      let live: Live | undefined
+      const show = (transcript: string) => setStep((now) => (now.kind === 'listening' ? { ...now, transcript } : now))
       const started = await startRecording({
+        onSound: (piece) => (live ??= listenLive(show, signal)).send(piece),
         onLevel: (level) => setStep((now) => (now.kind === 'listening' ? { ...now, level } : now)),
-        onSilent: () => fail(new Error('I did not hear anything. Try again, or type it.')),
+        onSilent: () => {
+          restart() // also closes the live connection
+          tell('I did not hear anything. Try again, or type it.', ['say', 'type'])
+        },
         onDone: async (audio) => {
           if (signal.aborted) return
-          tell('Writing down what you said…', [])
           try {
-            const { text } = await transcribe(audio, signal)
+            const text = await (live?.finish() ?? Promise.reject()).catch(async () => {
+              // The live connection failed, so send the whole recording instead.
+              if (signal.aborted) return ''
+              tell('Writing down what you said…', [])
+              return (await transcribe(audio, signal)).text
+            })
+            if (signal.aborted) return
             if (!text) return tell('I did not catch any words. Try again, or type it.', ['say', 'type'])
             await understand(text, signal)
           } catch (reason) {
