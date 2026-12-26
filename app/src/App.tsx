@@ -12,6 +12,7 @@ import {
 } from './log.ts'
 import { MicrosCard } from './MicrosCard.tsx'
 import { startRecording, type Recording } from './recorder.ts'
+import { SentenceCard } from './SentenceCard.tsx'
 import { dailyCalories } from './scores.ts'
 
 const DEFAULT_GOALS: Goals = { calories: startingGoals.kcal, protein: startingGoals.protein, fat: startingGoals.fat, carbs: startingGoals.carbs }
@@ -22,6 +23,8 @@ type Flow =
   | { kind: 'none' }
   | { kind: 'asking'; drafts: Draft[]; index: number; transcript: string }
   | { kind: 'days' }
+  /** Voice is not set up yet, so the sentence is typed. */
+  | { kind: 'sentence' }
   /** Message cards: each button id is one of these. */
   | { kind: 'message' }
 
@@ -101,7 +104,10 @@ export function App() {
 
   const finish = async (drafts: Draft[], transcript: string) => {
     const { ready, missed } = summary(drafts)
-    const notAdded = missed.length ? `Could not add ${missed.join(', ')}. Search for ${missed.length > 1 ? 'them' : 'it'} with Type.` : ''
+    // A failed search says why (such as the database limit); searching again with Type would not help then.
+    const failed = drafts.find((d) => !d.food && d.error)?.error
+    const next = failed ?? `Search for ${missed.length > 1 ? 'them' : 'it'} with Type.`
+    const notAdded = missed.length ? `Could not add ${missed.join(', ')}. ${next}` : ''
     try {
       if (ready.length) await addEntries(ready, date, transcript)
     } catch {
@@ -140,7 +146,11 @@ export function App() {
       const status = await getStatus()
       if (signal.aborted) return
       if (!status.parse) return tell('Food reading is not set up yet. Add ANTHROPIC_API_KEY to backend/.env and restart.')
-      if (!status.transcribe) return tell('Voice is not set up yet, so Bukë cannot hear you. Search for your food instead.', ['type', 'ok'])
+      if (!status.transcribe) {
+        // Until voice works, the sentence can be typed and goes the same way as a spoken one.
+        setStep({ kind: 'closed' })
+        return setFlow({ kind: 'sentence' })
+      }
       setStep({ kind: 'listening', transcript: '', level: 0 })
       const started = await startRecording({
         onLevel: (level) => setStep((now) => (now.kind === 'listening' ? { ...now, level } : now)),
@@ -261,18 +271,30 @@ export function App() {
           }}
           onOpenFood={() => setPage(1)}
           card={
-            <LogCard
-              key={step.kind}
-              step={step}
-              caloriesLeft={Math.max(0, goals.calories - eaten)}
-              viewfinder={<Camera />}
-              onCancel={close}
-              onDoneTalking={() => recording.current?.stop()}
-              onSearch={search}
-              onToggleFood={(food) => void toggle(food)}
-              onTakePhoto={() => tell('Reading photos is not on the server yet. Say or type your food instead.', ['type', 'ok'])}
-              onAnswer={onAnswer}
-            />
+            flow.kind === 'sentence' ? (
+              <SentenceCard
+                onCancel={close}
+                onDone={(sentence) => {
+                  const signal = restart()
+                  understand(sentence, signal).catch((reason) => {
+                    if (!signal.aborted) tell(message(reason), ['say', 'type'])
+                  })
+                }}
+              />
+            ) : (
+              <LogCard
+                key={step.kind}
+                step={step}
+                caloriesLeft={Math.max(0, goals.calories - eaten)}
+                viewfinder={<Camera />}
+                onCancel={close}
+                onDoneTalking={() => recording.current?.stop()}
+                onSearch={search}
+                onToggleFood={(food) => void toggle(food)}
+                onTakePhoto={() => tell('Reading photos is not on the server yet. Say or type your food instead.', ['type', 'ok'])}
+                onAnswer={onAnswer}
+              />
+            )
           }
         />
       }
