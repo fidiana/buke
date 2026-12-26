@@ -20,11 +20,14 @@ export type Entry = Nutrients & {
   transcript: string
 }
 
+/** Daily targets, changed on the Goals page. Kept in the goals table next to the weight goal. */
+export type DailyGoals = { key: 'daily'; calories: number; protein: number; fat: number; carbs: number }
+
 export const db = new Dexie('buke') as Dexie & {
   entries: EntityTable<Entry, 'id'>
   aliases: EntityTable<Alias, 'key'>
   weights: EntityTable<{ date: string; kg: number }, 'date'>
-  goals: EntityTable<Goal, 'key'>
+  goals: EntityTable<Goal | DailyGoals, 'key'>
 }
 db.version(1).stores({ entries: 'id, date', aliases: 'key' })
 // Adds the weight goal; the food log is carried over untouched.
@@ -85,3 +88,15 @@ export async function setMicros(found: Record<string, Micros>) {
 export async function setGrams(entry: Entry, grams: number) {
   await db.entries.update(entry.id, { grams, ...scale(entry.per100g, grams) })
 }
+
+/** The parts of a food an entry keeps, so a recent food can be added again without a search. */
+export type Logged = Pick<Entry, 'name' | 'foodId' | 'source' | 'per100g' | 'micros'>
+
+/** Adds one food from the search. Returns its id, so a second tap can take it out again. */
+export async function addFood(food: Logged, grams: number, date: string) {
+  const id = crypto.randomUUID()
+  await db.entries.add({ ...food, id, date, createdAt: Date.now(), grams, transcript: '', ...scale(food.per100g, grams) })
+  return id
+}
+
+export const removeEntry = (id: string) => db.entries.delete(id)

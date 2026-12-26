@@ -1,0 +1,45 @@
+/* Bukë's additions to the design, using its own colours and type. theme.css stays as it was delivered. */
+
+/* The date in the header opens the day chooser; it keeps the soft colour of the plain date. */
+.bk-app .bk-date {
+  min-height: 44px;
+  background: transparent;
+  color: var(--bk-soft);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+
+/* The micronutrients pop-up on the Food page: as tall as the page, with its own scrolling list. */
+.bk-card.bk-micros {
+  top: 10px;
+  justify-content: flex-start;
+  z-index: 5;
+}
+.bk-micros .bk-card-title {
+  margin-right: 36px;
+}
+.bk-micros-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bk-micros-list .bk-group-head {
+  margin-top: 10px;
+}
+
+/* A camera problem, written inside the viewfinder. */
+.bk-camera-problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  text-align: center;
+}
+
+/* "See micronutrients" under the Food total: lined up with the total's rule, with room above the page's edge. */
+.bk-app .bk-food > .bk-button-lilac {
+  width: calc(100% - 14px);
+  margin: 12px 3px 14px 11px;
+}

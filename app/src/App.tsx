@@ -1,21 +1,55 @@
 import { useLiveQuery } from 'dexie-react-hooks'
-import { useEffect, useState } from 'react'
-import { dayKey, db } from './db.ts'
-import { PixelButton } from './components/PixelButton.tsx'
-import type { Tab } from './components/Shell.tsx'
-import { Home } from './screens/Home.tsx'
-import { LogModal } from './screens/LogModal.tsx'
-import { Nutrition } from './screens/Nutrition.tsx'
-import { Progress } from './screens/Progress.tsx'
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
+import { aliasKey, answer, buildDraft, limitQuestions, type Draft } from '../shared/draft.ts'
+import { getStatus, parseText, searchFoods, transcribe } from './api.ts'
+import { BukeShell, Food, GoalsPage, LogCard, Today, type AmountOption, type Goals, type LogStep } from './buke-ui/index.ts'
+import { Camera } from './Camera.tsx'
+import { addEntries, addFood, dayKey, db, removeEntry, shiftDay } from './db.ts'
+import { goals as startingGoals } from './goals.ts'
+import {
+  dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, weekOf,
+  weightText, type Pick,
+} from './log.ts'
+import { MicrosCard } from './MicrosCard.tsx'
+import { startRecording, type Recording } from './recorder.ts'
+import { dailyCalories } from './scores.ts'
+
+const DEFAULT_GOALS: Goals = { calories: startingGoals.kcal, protein: startingGoals.protein, fat: startingGoals.fat, carbs: startingGoals.carbs }
+const message = (error: unknown) => (error instanceof Error ? error.message : 'Something went wrong.')
+
+/** What a tap on one of the card's buttons means, besides the LogStep the design shows. */
+type Flow =
+  | { kind: 'none' }
+  | { kind: 'asking'; drafts: Draft[]; index: number; transcript: string }
+  | { kind: 'days' }
+  /** Message cards: each button id is one of these. */
+  | { kind: 'message' }
+
+type Action = 'ok' | 'say' | 'type' | 'food'
+const button: Record<Action, AmountOption> = {
+  ok: { id: 'ok', label: 'OK' },
+  say: { id: 'say', label: 'Say' },
+  type: { id: 'type', label: 'Type' },
+  food: { id: 'food', label: 'Food tab' },
+}
 
 export function App() {
   const [today, setToday] = useState(dayKey)
   /** Null means "follow today". */
   const [picked, setPicked] = useState<string | null>(null)
-  const [logging, setLogging] = useState(false)
-  const [tab, setTab] = useState<Tab>('home')
   const date = picked ?? today
-  const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('createdAt'), [date])
+  const [page, setPage] = useState(0)
+  const [step, setStep] = useState<LogStep>({ kind: 'closed' })
+  const [flow, setFlow] = useState<Flow>({ kind: 'none' })
+  const [microsOpen, setMicrosOpen] = useState(false)
+
+  const entries = useLiveQuery(() => db.entries.where('date').equals(date).sortBy('createdAt'), [date]) ?? []
+  const week = useLiveQuery(() => db.entries.where('date').between(shiftDay(date, -6), date, true, true).toArray(), [date]) ?? []
+  const saved = useLiveQuery(() => db.goals.get('daily'), [])
+  const weights = useLiveQuery(() => db.weights.toArray(), []) ?? []
+  const goals: Goals = saved && saved.key === 'daily' ? saved : DEFAULT_GOALS
+  const foods = useMemo(() => entries.map(entryToFood), [entries])
+  const eaten = foods.reduce((sum, food) => sum + food.calories, 0)
 
   // Move to the new day if the app is left open past midnight.
   useEffect(() => {
@@ -28,35 +62,241 @@ export function App() {
     }
   }, [])
 
+  // Ask the browser not to clear the saved food log when space runs low.
   useEffect(() => {
-    // Ask the browser not to clear the saved food log when space runs low.
     void navigator.storage?.persist?.()
   }, [])
 
-  const page = { date, today, entries, onTab: setTab, onDate: (next: string) => setPicked(next >= today ? null : next) }
-  const log = () => {
-    // Keep the same day while logging, even if midnight passes.
-    setPicked(date === today ? null : date)
-    setLogging(true)
+  // ---- Whatever is in progress: recording, reading, searching ----
+  const recording = useRef<Recording | null>(null)
+  const job = useRef(new AbortController())
+  const restart = useCallback(() => {
+    job.current.abort()
+    recording.current?.cancel()
+    recording.current = null
+    job.current = new AbortController()
+    return job.current.signal
+  }, [])
+
+  const close = () => {
+    restart()
+    clearTimeout(typing.current)
+    setStep({ kind: 'closed' })
+    setFlow({ kind: 'none' })
+  }
+
+  /** A message in the design's question card. The buttons say what can be done next. */
+  const tell = (question: string, actions: Action[] = ['ok'], heard = '') => {
+    setFlow({ kind: 'message' })
+    setStep({ kind: 'question', heard, question, options: actions.map((a) => button[a]) })
+  }
+
+  // ---- Say ----
+  const ask = (drafts: Draft[], from: number, transcript: string) => {
+    const index = nextQuestion(drafts, from)
+    if (index === -1) return void finish(drafts, transcript)
+    setFlow({ kind: 'asking', drafts, index, transcript })
+    setStep({ kind: 'question', heard: `“${transcript}”`, question: questionText(drafts[index]), options: optionsOf(drafts[index]) })
+  }
+
+  const finish = async (drafts: Draft[], transcript: string) => {
+    const { ready, missed } = summary(drafts)
+    const notAdded = missed.length ? `Could not add ${missed.join(', ')}. Search for ${missed.length > 1 ? 'them' : 'it'} with Type.` : ''
+    try {
+      if (ready.length) await addEntries(ready, date, transcript)
+    } catch {
+      return tell('Could not save. Please try again.', ['say', 'ok'])
+    }
+    if (!ready.length) return tell(notAdded || 'Nothing was added.', ['type', 'ok'])
+    tell('You can check added items in the Food tab.', missed.length ? ['food', 'type', 'ok'] : ['food', 'ok'], notAdded)
+  }
+
+  const understand = async (transcript: string, signal: AbortSignal) => {
+    tell('Finding your food…', [])
+    const { items } = await parseText(transcript, signal)
+    if (signal.aborted) return
+    if (!items.length) return tell('No food was found in that. Try again.', ['say', 'type'], `“${transcript}”`)
+    const found: Draft[] = []
+    // One at a time, to stay within the food databases' limits.
+    for (const item of items) {
+      const alias = await db.aliases.get(aliasKey(item))
+      try {
+        const { foods: results } = await searchFoods(item.food, item.brand, signal)
+        found.push(buildDraft(crypto.randomUUID(), item, results, alias))
+      } catch (reason) {
+        if (signal.aborted) return
+        found.push(buildDraft(crypto.randomUUID(), item, [], alias, message(reason)))
+      }
+    }
+    if (!signal.aborted) ask(prepare(limitQuestions(found)), 0, transcript)
+  }
+
+  const say = async () => {
+    const signal = restart()
+    const fail = (reason: unknown) => {
+      if (!signal.aborted) tell(message(reason), ['say', 'type'])
+    }
+    try {
+      const status = await getStatus()
+      if (signal.aborted) return
+      if (!status.parse) return tell('Food reading is not set up yet. Add ANTHROPIC_API_KEY to backend/.env and restart.')
+      if (!status.transcribe) return tell('Voice is not set up yet, so Bukë cannot hear you. Search for your food instead.', ['type', 'ok'])
+      setStep({ kind: 'listening', transcript: '', level: 0 })
+      const started = await startRecording({
+        onLevel: (level) => setStep((now) => (now.kind === 'listening' ? { ...now, level } : now)),
+        onSilent: () => fail(new Error('I did not hear anything. Try again, or type it.')),
+        onDone: async (audio) => {
+          if (signal.aborted) return
+          tell('Writing down what you said…', [])
+          try {
+            const { text } = await transcribe(audio, signal)
+            if (!text) return tell('I did not catch any words. Try again, or type it.', ['say', 'type'])
+            await understand(text, signal)
+          } catch (reason) {
+            fail(reason)
+          }
+        },
+      })
+      // The card may have been closed while the browser asked for the microphone.
+      if (signal.aborted) return started.cancel()
+      recording.current = started
+    } catch (reason) {
+      fail(reason)
+    }
+  }
+
+  // ---- Type ----
+  const picks = useRef(new Map<string, Pick>())
+  /** Search id of each food added since the pop-up opened, and the entry it became. */
+  const added = useRef(new Map<string, string>())
+  const typing = useRef<ReturnType<typeof setTimeout>>(undefined)
+
+  const showPicks = (list: Pick[], loading = false) => {
+    for (const pick of list) picks.current.set(pick.entry.id, pick)
+    setStep({ kind: 'search', foods: list.map((p) => p.entry), addedIds: [...added.current.keys()], loading })
+  }
+
+  const recent = async () => recentPicks(await db.entries.toArray())
+
+  const openSearch = async () => {
+    restart()
+    setFlow({ kind: 'none' })
+    picks.current.clear()
+    added.current.clear()
+    showPicks(await recent())
+  }
+
+  const search = (query: string) => {
+    clearTimeout(typing.current)
+    const signal = restart()
+    if (!query) return void recent().then((list) => !signal.aborted && showPicks(list))
+    setStep((now) => (now.kind === 'search' ? { ...now, loading: true } : now))
+    // Wait for a pause in typing, so each letter is not its own search.
+    typing.current = setTimeout(async () => {
+      try {
+        const { foods: results } = await searchFoods(query, null, signal)
+        if (!signal.aborted) showPicks(results.map(resultPick))
+      } catch (reason) {
+        if (!signal.aborted) tell(message(reason), ['type', 'ok'])
+      }
+    }, 250)
+  }
+
+  const toggle = async (food: { id: string }) => {
+    const entryId = added.current.get(food.id)
+    if (entryId) {
+      added.current.delete(food.id)
+      await removeEntry(entryId)
+    } else {
+      const pick = picks.current.get(food.id)
+      if (!pick) return
+      added.current.set(food.id, await addFood(pick.food, pick.grams, date))
+    }
+    setStep((now) => (now.kind === 'search' ? { ...now, addedIds: [...added.current.keys()] } : now))
+  }
+
+  // ---- Answers to the card's buttons ----
+  const onAnswer = (id: string) => {
+    if (flow.kind === 'asking') {
+      const draft = flow.drafts[flow.index]
+      const option = draft.question?.options[Number(id)]
+      if (!option) return
+      const drafts = flow.drafts.map((d, i) => (i === flow.index ? answer(d, option) : d))
+      return ask(drafts, flow.index + 1, flow.transcript)
+    }
+    if (flow.kind === 'days') {
+      setPicked(id >= today ? null : id)
+      return close()
+    }
+    const action = id as Action
+    if (action === 'say') return void say()
+    if (action === 'type') return void openSearch()
+    close()
+    if (action === 'food') setPage(1)
+  }
+
+  const chooseDay = () => {
+    restart()
+    setPage(0)
+    setFlow({ kind: 'days' })
+    setStep({ kind: 'question', heard: '', question: 'Which day?', options: dayChoices(today) })
   }
 
   return (
-    <>
-      {tab === 'home' && <Home {...page} onLog={log} />}
-      {tab === 'nutrition' && <Nutrition {...page} action={<PixelButton className="mx-4" onClick={log}>+ LOG FOOD</PixelButton>} />}
-      {tab === 'progress' && (
-        <Progress
-          today={today}
-          onTab={setTab}
-          onOpenDay={(day) => {
-            page.onDate(day)
-            setTab('home')
+    <BukeShell
+      date={dayLabel(date)}
+      page={page}
+      onPageChange={setPage}
+      onDateClick={chooseDay}
+      today={
+        <Today
+          foods={foods}
+          goals={goals}
+          onSay={() => void say()}
+          onType={() => void openSearch()}
+          onSnap={() => {
+            restart()
+            setFlow({ kind: 'none' })
+            setStep({ kind: 'photo' })
           }}
-          // No day is shown as selected here, so new food goes to today.
-          action={<PixelButton className="mx-4" onClick={() => { setPicked(null); setLogging(true) }}>+ LOG FOOD</PixelButton>}
+          onOpenFood={() => setPage(1)}
+          card={
+            <LogCard
+              key={step.kind}
+              step={step}
+              caloriesLeft={Math.max(0, goals.calories - eaten)}
+              viewfinder={<Camera />}
+              onCancel={close}
+              onDoneTalking={() => recording.current?.stop()}
+              onSearch={search}
+              onToggleFood={(food) => void toggle(food)}
+              onTakePhoto={() => tell('Reading photos is not on the server yet. Say or type your food instead.', ['type', 'ok'])}
+              onAnswer={onAnswer}
+            />
+          }
         />
-      )}
-      {logging && <LogModal date={date} onClose={() => setLogging(false)} />}
-    </>
+      }
+      food={
+        <>
+          <Food
+            foods={foods}
+            action={
+              <button type="button" className="bk-button bk-button-lilac" onClick={() => setMicrosOpen(true)}>
+                See micronutrients
+              </button>
+            }
+          />
+          {microsOpen && <MicrosCard entries={entries} onClose={() => setMicrosOpen(false)} />}
+        </>
+      }
+      goals={
+        <GoalsPage
+          goals={goals}
+          onGoalsChange={(next) => void db.goals.put({ key: 'daily', ...next })}
+          days={weekOf(dailyCalories(week), date)}
+          weight={weightText(weights)}
+        />
+      }
+    />
   )
 }
