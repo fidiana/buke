@@ -45,10 +45,17 @@ class FoodSearch:
     async def request(self, method: str, url: str, **options):
         if url.startswith(USDA):
             options["headers"] = self.usda_headers
-        try:
-            response = await self.client.request(method, url, **options)
-        except httpx2.HTTPError as error:
-            raise SourceFailed(f"{urlsplit(url).hostname}: {type(error).__name__}") from None
+        # Once more after a hiccup: with one database missing, the best match can be the wrong food.
+        for last_try in (False, True):
+            try:
+                response = await self.client.request(method, url, **options)
+            except httpx2.HTTPError as error:
+                # After a timeout the person has already waited long enough.
+                if last_try or isinstance(error, httpx2.TimeoutException):
+                    raise SourceFailed(f"{urlsplit(url).hostname}: {type(error).__name__}") from None
+                continue
+            if response.status_code < 500:
+                break
         if response.status_code == 429 and url.startswith(USDA):
             raise UserError(LIMIT_USED_UP)
         if not response.is_success:
