@@ -101,8 +101,10 @@ export function weightText(weights: { date: string; kg: number }[]): { now: stri
 export function prepare(drafts: Draft[]): Draft[] {
   return drafts.map((draft) => {
     if (!draft.food || !tooMuch(draft)) return draft
-    const question = questionFor({ ...draft.item, quantity: null, unit: 'unspecified' }, draft.food) ?? { options: [], stake: 0, canAssume: false }
-    return { ...draft, grams: '', question: { ...question, canAssume: false }, notes: ['too much'] }
+    // The amount said is dropped, or the answer would be remembered as the weight of 50 bananas.
+    const item = { ...draft.item, quantity: null, unit: 'unspecified' as const }
+    const question = questionFor(item, draft.food) ?? { options: [], stake: 0, canAssume: false }
+    return { ...draft, item, grams: '', question: { ...question, canAssume: false }, notes: ['too much'] }
   })
 }
 

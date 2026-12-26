@@ -97,6 +97,13 @@ describe('one question at a time', () => {
     expect(summary([fifty]).ready).toHaveLength(0)
   })
 
+  it('does not remember the weight of 50 bananas after a smaller answer', () => {
+    const [fifty] = prepare([buildDraft('b', item({ spoken: '50 bananas', quantity: 50 }), [banana])])
+    const two = answer(fifty, fifty.question!.options[2])
+    expect(two.grams).toBe('252')
+    expect(two.item).toMatchObject({ quantity: null, unit: 'unspecified' })
+  })
+
   it('leaves out foods that were not found, so the summary can name them', () => {
     const missing = buildDraft('x', item({ spoken: 'some zzz' }), [])
     expect(nextQuestion([missing])).toBe(-1)
