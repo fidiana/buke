@@ -3,8 +3,8 @@ import { answer, buildDraft, gramsOf, limitQuestions } from '../shared/draft.ts'
 import { nextGrams } from '../src/amount.ts'
 import type { Entry } from '../src/db.ts'
 import {
-  dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, usualServing,
-  weekOf, weightText,
+  dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, severalAtOnce, summary,
+  usualServing, weekOf, weightText,
 } from '../src/log.ts'
 import { banana, item, ketchup, lettuce, oliveOil, pasta } from './fixtures.ts'
 
@@ -197,5 +197,20 @@ describe('changing an amount', () => {
     expect(nextGrams(1, -1, 97)).toBe(1)
     expect(nextGrams(325, 1, 900)).toBe(325)
     expect(nextGrams(5000, 1, 20)).toBe(5000)
+  })
+})
+
+describe('severalAtOnce', () => {
+  it('keeps the order and never runs more than allowed', async () => {
+    let running = 0
+    let highest = 0
+    const results = await severalAtOnce([30, 5, 20, 1, 10], async (ms) => {
+      highest = Math.max(highest, ++running)
+      await new Promise((done) => setTimeout(done, ms))
+      running--
+      return ms * 2
+    }, 2)
+    expect(results).toEqual([60, 10, 40, 2, 20])
+    expect(highest).toBe(2)
   })
 })

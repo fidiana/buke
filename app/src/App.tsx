@@ -1,6 +1,7 @@
 import { useLiveQuery } from 'dexie-react-hooks'
 import { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { aliasKey, answer, buildDraft, limitQuestions, type Draft } from '../shared/draft.ts'
+import type { ParsedItem } from '../shared/types.ts'
 import { getStatus, parseText, searchFoods, transcribe } from './api.ts'
 import { BukeShell, Food, GoalsPage, LogCard, Today, type AmountOption, type FoodEntry, type Goals, type LogStep } from './buke-ui/index.ts'
 import { Camera } from './Camera.tsx'
@@ -8,8 +9,8 @@ import { addEntries, addFood, dayKey, db, removeEntry, setGrams, shiftDay } from
 import { FoodCard } from './FoodCard.tsx'
 import { goals as startingGoals } from './goals.ts'
 import {
-  dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, summary, weekOf,
-  weightText, type Pick,
+  dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, severalAtOnce, summary,
+  weekOf, weightText, type Pick,
 } from './log.ts'
 import { listenLive, type Live } from './live.ts'
 import { MicrosCard } from './MicrosCard.tsx'
@@ -124,23 +125,25 @@ export function App() {
     tell('You can check added items in the Food tab.', ['food', 'ok'], said)
   }
 
+  const findFoods = (items: ParsedItem[], signal: AbortSignal) =>
+    severalAtOnce(items, async (item) => {
+      const alias = await db.aliases.get(aliasKey(item))
+      // A food this person chose before needs no search.
+      if (alias || signal.aborted) return buildDraft(crypto.randomUUID(), item, [], alias)
+      try {
+        const { foods: results } = await searchFoods(item.food, item.brand, signal)
+        return buildDraft(crypto.randomUUID(), item, results)
+      } catch (reason) {
+        return buildDraft(crypto.randomUUID(), item, [], undefined, message(reason))
+      }
+    })
+
   const understand = async (transcript: string, signal: AbortSignal) => {
     tell('Finding your food…', [], `“${transcript}”`)
     const { items } = await parseText(transcript, signal)
     if (signal.aborted) return
     if (!items.length) return tell('No food was found in that. Try again.', ['say', 'type'], `“${transcript}”`)
-    const found: Draft[] = []
-    // One at a time, to stay within the food databases' limits.
-    for (const item of items) {
-      const alias = await db.aliases.get(aliasKey(item))
-      try {
-        const { foods: results } = await searchFoods(item.food, item.brand, signal)
-        found.push(buildDraft(crypto.randomUUID(), item, results, alias))
-      } catch (reason) {
-        if (signal.aborted) return
-        found.push(buildDraft(crypto.randomUUID(), item, [], alias, message(reason)))
-      }
-    }
+    const found = await findFoods(items, signal)
     if (!signal.aborted) ask(prepare(limitQuestions(found)), 0, transcript)
   }
 

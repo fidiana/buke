@@ -147,6 +147,20 @@ export function questionText(draft: Draft): string {
 export const optionsOf = (draft: Draft): AmountOption[] =>
   (draft.question?.options ?? []).map((option, i) => ({ id: String(i), label: amountLabel(option) }))
 
+/** Runs a job for each item, a few at the same time, and keeps the order. */
+export async function severalAtOnce<T, R>(items: T[], job: (item: T) => Promise<R>, most = 4): Promise<R[]> {
+  const results: R[] = []
+  let next = 0
+  const worker = async () => {
+    while (next < items.length) {
+      const index = next++
+      results[index] = await job(items[index])
+    }
+  }
+  await Promise.all(Array.from({ length: most }, worker))
+  return results
+}
+
 /** What is left once every question is answered: what can be saved, and what could not be added. */
 export function summary(drafts: Draft[]) {
   const ready = drafts.filter(isReady)
