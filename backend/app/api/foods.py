@@ -13,6 +13,7 @@ from pydantic import BaseModel, Field, StringConstraints
 
 from app.config import get_settings
 from app.foods.nutrients import Micros
+from app.foods.rank import database_name, has_main_word
 from app.foods.records import Food
 from app.foods.search import FoodSearch, SourceFailed
 
@@ -38,12 +39,19 @@ class Found(BaseModel):
 
 
 @router.get("/foods/search")
-async def search_foods(search: Search, q: str = "", brand: str = "") -> Found:
+async def search_foods(search: Search, q: str = "", brand: str = "", named: bool = False) -> Found:
+    """
+    With named, only foods that carry the name asked for. A spoken food is logged without choosing from a list, so
+    "not found" is better than cheese dip for fërgesë.
+    """
     query, brand_name = q.strip(), brand.strip() or None
     if not query or len(query) > 120 or len(brand_name or "") > 80:
         raise HTTPException(400, "Enter a food to search for.")
     try:
-        return Found(foods=await search.search(query, brand_name))
+        foods = await search.search(query, brand_name)
+        if named and not brand_name:
+            foods = [food for food in foods if has_main_word(food, database_name(query))]
+        return Found(foods=foods)
     except SourceFailed as error:
         log.error("Food search failed: %s", error)
         raise HTTPException(502, "The food databases did not answer. Try again shortly.") from None

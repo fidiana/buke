@@ -164,6 +164,16 @@ async def test_a_food_the_plain_database_lacks_is_looked_up_among_products():
     assert [food.name for food in foods] == ["Plain Skyr"]
 
 
+async def test_a_plain_food_is_preferred_over_products():
+    """ "berries, mixed, raw" was logged as a nut trail mix."""
+    greens = BANANA | {"fdcId": 8, "description": "Mixed salad greens, raw"}
+    berries = BANANA | {"fdcId": 9, "description": "Berries, NFS"}
+    trail_mix = KETCHUP | {"product_name": "Raw Nuts 'N Berries Trail Mix"}
+    databases = Databases(survey=[greens, berries], off=[trail_mix])
+    foods = await databases.search().search("berries, mixed, raw", None)
+    assert [food.name for food in foods] == ["Berries, NFS"]
+
+
 async def test_a_named_brand_is_looked_up_with_fewer_words():
     asked = []
 
@@ -233,3 +243,15 @@ def test_nutrients_only_accepts_food_ids():
     assert send(["off:../x"]) == 400
     assert send([]) == 400
     assert send([f"usda:{n}" for n in range(51)]) == 400
+
+
+def test_a_spoken_food_is_not_answered_with_another_food():
+    dip = BANANA | {"fdcId": 9, "description": "Cheese dip with chili pepper"}
+    app = create_app()
+    app.dependency_overrides[get_food_search] = lambda: Databases(survey=[dip]).search()
+    client = TestClient(app)
+    asked = {"q": "fërgesë, peppers and cheese"}
+    assert len(client.get("/api/foods/search", params=asked).json()["foods"]) == 1
+    assert client.get("/api/foods/search", params=asked | {"named": True}).json() == {"foods": []}
+    named = client.get("/api/foods/search", params={"q": "cheese dip", "named": True}).json()["foods"]
+    assert [food["name"] for food in named] == ["Cheese dip with chili pepper"]

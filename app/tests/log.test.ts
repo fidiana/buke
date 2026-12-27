@@ -130,6 +130,13 @@ describe('one question at a time', () => {
     expect(questionText(buildDraft('p', bowl, [pasta]))).toBe('How much pasta?')
   })
 
+  it('asks how many slices of bread', () => {
+    const bread = { ...banana, name: 'Bread, white', per100g: { ...banana.per100g, kcal: 270 }, servings: [{ label: '1 medium or regular slice', grams: 28 }] }
+    const draft = buildDraft('b', some('bread'), [bread])
+    expect(questionText(draft)).toBe('How many slices of bread?')
+    expect(optionsOf(draft).map((o) => o.label)).toEqual(['½ slice', '1 slice', '2 slices'])
+  })
+
   it('leaves out foods that were not found, so the summary can name them', () => {
     const missing = buildDraft('x', item({ spoken: 'some zzz' }), [])
     expect(nextQuestion([missing])).toBe(-1)

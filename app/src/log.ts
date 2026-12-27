@@ -134,9 +134,11 @@ function saidName(draft: Draft): string {
 /** "How much olive oil?", or "How many bananas?" when the answers are counted. */
 export function questionText(draft: Draft): string {
   const options = draft.question?.options ?? []
-  const ask = options.length && countable(options)
-    ? `How many ${amountLabel({ ...options[0], quantity: 2 }).replace(/^2 /, '')}?`
-    : `How much ${saidName(draft)}?`
+  const name = saidName(draft)
+  const counted = options.length && countable(options) ? amountLabel({ ...options[0], quantity: 2 }).replace(/^2 /, '') : null
+  // "How many slices of bread?", but not "How many bananas of banana?".
+  const ofWhat = counted && /^(slice|piece|leaf|leaves)/.test(counted) ? ` of ${name}` : ''
+  const ask = counted ? `How many ${counted}${ofWhat}?` : `How much ${name}?`
   if (draft.notes.includes('other calories') && draft.food) {
     const real = Math.round((Number(draft.grams) * draft.food.per100g.kcal) / 100)
     return `That is about ${real} calories, not ${draft.item.saidKcal}. ${ask}`

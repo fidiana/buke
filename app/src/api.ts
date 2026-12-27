@@ -32,5 +32,6 @@ export const parseText = (text: string, signal: AbortSignal) =>
 export const lookupMicros = (ids: string[]) =>
   call<{ micros: Record<string, Micros> }>('/api/foods/nutrients', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ ids }) })
 
-export const searchFoods = (query: string, brand: string | null, signal: AbortSignal) =>
-  call<{ foods: Food[] }>(`/api/foods/search?${new URLSearchParams({ q: query, ...(brand ? { brand } : {}) })}`, { signal })
+/** named: only foods that carry the name asked for, for when nobody chooses from the list. */
+export const searchFoods = (query: string, brand: string | null, signal: AbortSignal, named = false) =>
+  call<{ foods: Food[] }>(`/api/foods/search?${new URLSearchParams({ q: query, ...(brand ? { brand } : {}), ...(named ? { named: 'true' } : {}) })}`, { signal })

@@ -131,7 +131,7 @@ export function App() {
       // A food this person chose before needs no search.
       if (alias || signal.aborted) return buildDraft(crypto.randomUUID(), item, [], alias)
       try {
-        const { foods: results } = await searchFoods(item.food, item.brand, signal)
+        const { foods: results } = await searchFoods(item.food, item.brand, signal, true)
         return buildDraft(crypto.randomUUID(), item, results)
       } catch (reason) {
         return buildDraft(crypto.randomUUID(), item, [], undefined, message(reason))

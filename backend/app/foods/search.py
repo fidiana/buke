@@ -136,7 +136,13 @@ class FoodSearch:
         def is_right(food: Food) -> bool:
             return has_brand(food, brand) if brand else has_main_word(food, query)
 
-        if not found or not is_right(rank(found, query, brand)[0]):
+        def is_wrong() -> bool:
+            return not found or not is_right(rank(found, query, brand)[0])
+
+        if not brand and is_wrong():
+            # "Berries, NFS" is berries, even when salad greens match more of "berries, mixed, raw".
+            found = [food for food in found if words(food.name)[:1] == words(query)[:1]] or found
+        if is_wrong():
             for short in [f"{brand} {main_word(query)}"] if brand else [query, main_word(query)]:
                 try:
                     right = [food for food in await self.off(short) if is_right(food)]

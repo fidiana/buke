@@ -26,7 +26,8 @@ const spoonLabel = /\b(tbsp|tablespoons?|tsp|teaspoons?)\b/i
 
 /** "1 cup, cooked" is 1 of "cup, cooked"; "2 tbsp" is 2 of "tbsp". */
 function split(label: string): { count: number; portion: string } | null {
-  const match = label.trim().match(/^(\d+(?:\.\d+)?)\s+(.+)$/)
+  // "1 medium or regular slice" is an ordinary slice.
+  const match = label.trim().replace(/\bmedium or regular /i, '').match(/^(\d+(?:\.\d+)?)\s+(.+)$/)
   return match && Number(match[1]) > 0 ? { count: Number(match[1]), portion: match[2] } : null
 }
 
