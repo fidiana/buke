@@ -49,7 +49,7 @@ DIFFERENT = word_set(
     "oats", "chips", "juice", "nectar", "pudding", "sandwich", "with", "oil", "butter", "flour", "honey",
     # Added in Python: "chicken thigh, roasted" picked "Chicken, skin (drumsticks and thighs), cooked, roasted",
     # 462 kcal per 100 g against about 180 for the meat. "skin eaten" names still win when the skin is said.
-    "skin", "breaded", "glazed",
+    "skin", "breaded", "glazed", "meatless",
 )  # fmt: skip
 
 
@@ -60,9 +60,19 @@ COOKED = word_set(
 UNCOOKED = word_set("raw", "unprepared", "uncooked")
 
 
-def usda_name(query: str) -> str:
-    """USDA files plain zucchini under summer squash. "zucchini bread" stays as it is."""
-    return re.sub(r"^(zucchinis?|courgettes?)(?=,|$)", "summer squash", query.strip(), flags=re.IGNORECASE)
+# Foods the databases know under another name. Only a whole name: "zucchini bread" stays as it is.
+OTHER_NAMES = {
+    r"zucchinis?|courgettes?": "summer squash",
+    r"byreks?|böreks?|boreks?": "burek",
+    r"qofte|kofte|köfte|ćufte|cufte": "meatballs",
+}
+
+
+def database_name(query: str) -> str:
+    """ "qofte, grilled" becomes "meatballs, grilled"."""
+    for said, listed in OTHER_NAMES.items():
+        query = re.sub(rf"^({said})(?=,|$)", listed, query.strip(), flags=re.IGNORECASE)
+    return query
 
 
 def usda_wording(query: str) -> str:
@@ -75,6 +85,16 @@ def has_main_word(food: Food, query: str) -> bool:
     """The first word is the food itself: "zucchini, sauteed" is not answered by sauteed onions."""
     asked = words(query)
     return bool(asked) and asked[0] in words(f"{food.name} {food.brand or ''}")
+
+
+def has_brand(food: Food, brand: str) -> bool:
+    known = words(f"{food.brand or ''} {food.name}")
+    return all(word in known for word in words(brand))
+
+
+def main_word(query: str) -> str:
+    """The first word as it was written: "skyr, plain" is skyr."""
+    return re.split(r"[\s,]+", query.strip())[0]
 
 
 def without_cooking(query: str) -> str:
@@ -115,8 +135,7 @@ def score(food: Food, query: str, brand: str | None) -> float:
     points -= 5 * sum(w in UNLIKELY for w in unasked) + 2 * sum(w in DIFFERENT for w in unasked)
 
     if brand:
-        matches = all(w in brand_words or w in name for w in words(brand))
-        points += 6 if matches else -6
+        points += 6 if has_brand(food, brand) else -6
     else:
         # For unbranded foods prefer generic database entries with household portions.
         if food.source == "usda" and not food.brand:

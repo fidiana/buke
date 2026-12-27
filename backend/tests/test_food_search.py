@@ -155,6 +155,37 @@ async def test_asks_usda_for_at_most_20_foods_at_a_time():
     assert sorted(batches) == [5, 20, 20]
 
 
+async def test_a_food_the_plain_database_lacks_is_looked_up_among_products():
+    """ "skyr, plain" was logged as plain cheesecake."""
+    cheesecake = BANANA | {"fdcId": 9, "description": "Cheesecake, plain"}
+    skyr = KETCHUP | {"code": "5", "product_name": "Plain Skyr", "brands": "Arla"}
+    databases = Databases(survey=[cheesecake], off=[KETCHUP, skyr])
+    foods = await databases.search().search("skyr, plain", None)
+    assert [food.name for food in foods] == ["Plain Skyr"]
+
+
+async def test_a_named_brand_is_looked_up_with_fewer_words():
+    asked = []
+
+    def answer(request: httpx2.Request) -> httpx2.Response:
+        if request.url.host != "search.openfoodfacts.org":
+            return httpx2.Response(200, json={"foods": []})
+        asked.append(request.url.params["q"])
+        fage = KETCHUP | {"product_name": "Total yogurt", "brands": "Fage"}
+        return httpx2.Response(200, json={"hits": [fage] if asked[-1] == "Fage yogurt" else []})
+
+    search = FoodSearch(httpx2.AsyncClient(transport=httpx2.MockTransport(answer)), "a-key")
+    foods = await search.search("yogurt, greek, plain", "Fage")
+    assert asked == ["Fage yogurt, greek, plain", "Fage yogurt"]
+    assert foods[0].brand == "Fage"
+
+
+async def test_asks_once_more_after_a_hiccup():
+    answers = [httpx2.Response(503), httpx2.Response(200, json={"foods": [BANANA]})]
+    search = FoodSearch(httpx2.AsyncClient(transport=httpx2.MockTransport(lambda _: answers.pop(0))), "a-key")
+    assert [food.name for food in await search.usda("banana", ["Survey (FNDDS)"])] == ["Banana, raw"]
+
+
 # ---- The routes ----
 
 

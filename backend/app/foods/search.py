@@ -14,7 +14,17 @@ import httpx2
 
 from app.api.errors import UserError
 from app.foods.nutrients import Micros, micros_from_off, micros_from_usda
-from app.foods.rank import COOKED, has_main_word, rank, usda_name, usda_wording, without_cooking, words
+from app.foods.rank import (
+    COOKED,
+    database_name,
+    has_brand,
+    has_main_word,
+    main_word,
+    rank,
+    usda_wording,
+    without_cooking,
+    words,
+)
 from app.foods.records import Food, from_off, from_usda, portions_from_usda
 
 log = logging.getLogger("buke")
@@ -93,7 +103,7 @@ class FoodSearch:
             return cached[1]
 
         if not brand:
-            query = usda_name(query)
+            query = database_name(query)
         if brand:
             lookups = [self.off(full), self.usda(full, ["Branded"])]
         else:
@@ -111,13 +121,6 @@ class FoodSearch:
 
         if not found and failures:
             raise next((f for f in failures if isinstance(f, UserError)), failures[0])
-        # The databases answered but had nothing generic: try packaged products.
-        if not brand and not found:
-            try:
-                found = await self.off(query)
-            except SourceFailed:
-                pass
-
         # The best match is another food, such as steamed oysters for "dumplings, steamed": the way of cooking led the
         # search astray, so ask without it.
         cooked = not brand and COOKED & set(words(query))
@@ -127,6 +130,22 @@ class FoodSearch:
                 found = [food for food in more if has_main_word(food, query)] or found
             except (SourceFailed, UserError):
                 pass
+
+        # Still another food, such as cheese for "burek, cheese", or another brand: look through packaged products,
+        # which are found best with few words.
+        def is_right(food: Food) -> bool:
+            return has_brand(food, brand) if brand else has_main_word(food, query)
+
+        if not found or not is_right(rank(found, query, brand)[0]):
+            for short in [f"{brand} {main_word(query)}"] if brand else [query, main_word(query)]:
+                try:
+                    right = [food for food in await self.off(short) if is_right(food)]
+                except SourceFailed as failure:
+                    failures.append(failure)
+                    break
+                if right:
+                    found = right
+                    break
 
         ranked = rank(found, query, brand)[:SHOWN]
         complete = not failures

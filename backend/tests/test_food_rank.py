@@ -2,7 +2,7 @@
 
 import pytest
 
-from app.foods.rank import rank, usda_name, usda_wording, without_cooking, words
+from app.foods.rank import database_name, rank, usda_wording, without_cooking, words
 from tests.foods import BANANA, KETCHUP, named
 
 
@@ -121,6 +121,8 @@ def test_searches_in_the_words_the_database_uses():
     assert usda_wording("broccoli, sautéed") == "broccoli, cooked, fat added"
     assert usda_wording("carrots, steamed") == "carrots, cooked, no added fat"
     assert usda_wording("banana, raw") == "banana, raw"
-    assert usda_name("Zucchini, sauteed") == "summer squash, sauteed"
-    assert usda_name("zucchini bread") == "zucchini bread"
+    assert database_name("Zucchini, sauteed") == "summer squash, sauteed"
+    assert database_name("zucchini bread") == "zucchini bread"
+    assert database_name("byrek, spinach") == "burek, spinach"
+    assert database_name("qofte") == "meatballs"
     assert without_cooking("dumplings, steamed") == "dumplings, cooked"
