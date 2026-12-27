@@ -10,9 +10,9 @@ import { FoodCard } from './FoodCard.tsx'
 import { goals as startingGoals } from './goals.ts'
 import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, severalAtOnce, summary,
-  weekOf, weightText, type Pick,
+  unsureFoods, unsureText, weekOf, weightText, type Pick,
 } from './log.ts'
-import { listenLive, type Live } from './live.ts'
+import { listenLive, type Heard, type Live } from './live.ts'
 import { MicrosCard } from './MicrosCard.tsx'
 import { startRecording, type Recording } from './recorder.ts'
 import { SentenceCard } from './SentenceCard.tsx'
@@ -25,6 +25,8 @@ const message = (error: unknown) => (error instanceof Error ? error.message : 'S
 type Flow =
   | { kind: 'none' }
   | { kind: 'asking'; drafts: Draft[]; index: number; transcript: string }
+  /** Foods that may be misheard. The search already runs while the person answers. */
+  | { kind: 'unsure'; doubtful: ParsedItem[]; found: Promise<Draft[]>; transcript: string; signal: AbortSignal }
   | { kind: 'days' }
   /** Voice is not set up yet, so the sentence is typed. */
   | { kind: 'sentence' }
@@ -138,13 +140,28 @@ export function App() {
       }
     })
 
-  const understand = async (transcript: string, signal: AbortSignal) => {
+  const askAmounts = async (found: Promise<Draft[]>, transcript: string, signal: AbortSignal) => {
+    tell('Finding your food…', [], `“${transcript}”`)
+    const drafts = await found
+    if (!signal.aborted) ask(prepare(limitQuestions(drafts)), 0, transcript)
+  }
+
+  const understand = async ({ text: transcript, unsure }: Heard, signal: AbortSignal) => {
     tell('Finding your food…', [], `“${transcript}”`)
     const { items } = await parseText(transcript, signal)
     if (signal.aborted) return
     if (!items.length) return tell('No food was found in that. Try again.', ['say', 'type'], `“${transcript}”`)
-    const found = await findFoods(items, signal)
-    if (!signal.aborted) ask(prepare(limitQuestions(found)), 0, transcript)
+    const found = findFoods(items, signal)
+    // Foods chosen before are not doubted again.
+    const known = await Promise.all(items.map((item) => db.aliases.get(aliasKey(item))))
+    const doubtful = unsureFoods(items.filter((_, i) => !known[i]), unsure)
+    if (signal.aborted) return
+    if (!doubtful.length) return askAmounts(found, transcript, signal)
+    setFlow({ kind: 'unsure', doubtful, found, transcript, signal })
+    setStep({
+      kind: 'question', heard: `“${transcript}”`, question: unsureText(doubtful),
+      options: [{ id: 'yes', label: 'Yes' }, { id: 'drop', label: 'Leave out' }, { id: 'say', label: 'Say again' }],
+    })
   }
 
   const say = async () => {
@@ -175,15 +192,15 @@ export function App() {
         onDone: async (audio) => {
           if (signal.aborted) return
           try {
-            const text = await (live?.finish() ?? Promise.reject()).catch(async () => {
+            const heard = await (live?.finish() ?? Promise.reject()).catch(async () => {
               // The live connection failed, so send the whole recording instead.
-              if (signal.aborted) return ''
+              if (signal.aborted) return { text: '', unsure: [] }
               tell('Writing down what you said…', [])
-              return (await transcribe(audio, signal)).text
+              return transcribe(audio, signal)
             })
             if (signal.aborted) return
-            if (!text) return tell('I did not catch any words. Try again, or type it.', ['say', 'type'])
-            await understand(text, signal)
+            if (!heard.text) return tell('I did not catch any words. Try again, or type it.', ['say', 'type'])
+            await understand(heard, signal)
           } catch (reason) {
             fail(reason)
           }
@@ -296,6 +313,12 @@ export function App() {
       const drafts = flow.drafts.map((d, i) => (i === flow.index ? answer(d, option) : d))
       return ask(drafts, flow.index + 1, flow.transcript)
     }
+    if (flow.kind === 'unsure') {
+      if (id === 'say') return void say()
+      const { doubtful, found, transcript, signal } = flow
+      const kept = id === 'yes' ? found : found.then((drafts) => drafts.filter((d) => !doubtful.includes(d.item)))
+      return void askAmounts(kept, transcript, signal)
+    }
     if (flow.kind === 'days') {
       setPicked(id >= today ? null : id)
       return close()
@@ -345,7 +368,7 @@ export function App() {
                   onCancel={close}
                   onDone={(sentence) => {
                     const signal = restart()
-                    understand(sentence, signal).catch((reason) => {
+                    understand({ text: sentence, unsure: [] }, signal).catch((reason) => {
                       if (!signal.aborted) tell(message(reason), ['say', 'type'])
                     })
                   }}

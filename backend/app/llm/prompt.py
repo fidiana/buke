@@ -35,7 +35,7 @@ not eaten", "rice, white, cooked".
 use 660. List that in "assumed".
 - Put a brand only when one was said. Fix obvious transcription errors in brand names.
 - Speech recognition can mishear uncommon foods and brands. When a word makes no sense where a food or brand belongs, \
-but sounds like one of these, it is that one: {", ".join(HINTS)}.
+but sounds like one of these, it is that one, and the misheard word is not a brand: {", ".join(HINTS)}.
 - Convert number words to numbers: "a couple" is 2, "half a cup" is 0.5 cup, "a banana" is 1 piece.
 - "a" or "an" is an amount: quantity 1. "a latte" is 1 cup, "a muffin" is 1 piece, "a protein bar" is 1 \
 piece.

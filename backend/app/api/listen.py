@@ -12,7 +12,7 @@ from websockets.exceptions import WebSocketException
 
 from app.api.errors import UserError
 from app.config import get_settings
-from app.speech.deepgram import UNAVAILABLE
+from app.speech.deepgram import UNAVAILABLE, Heard
 from app.speech.live import LiveDeepgram
 from app.speech.wav import MAX_BYTES, MAX_SECONDS, RATE, SAMPLE_BYTES, TOO_LONG
 
@@ -55,15 +55,15 @@ async def listen(socket: WebSocket, listener: Annotated[LiveDeepgram | None, Dep
             if piece:
                 yield piece
 
-    text = ""
+    heard = Heard("")
     try:
         # A little longer than the longest recording, so a forgotten connection cannot stay open and cost money.
         async with asyncio.timeout(MAX_SECONDS + 15):
-            async for text in listener.listen(pieces()):
-                await socket.send_json({"text": text})
-        await socket.send_json({"text": text, "done": True})
+            async for heard in listener.listen(pieces()):
+                await socket.send_json({"text": heard.text})
+        await socket.send_json({"text": heard.text, "unsure": heard.unsure, "done": True})
         # Numbers only: what someone said stays out of the logs.
-        log.info("listened to %.1f seconds of speech, %d letters", size / (RATE * SAMPLE_BYTES), len(text))
+        log.info("listened to %.1f seconds of speech, %d letters", size / (RATE * SAMPLE_BYTES), len(heard.text))
     except WebSocketDisconnect:
         return  # the person closed the card
     except UserError as error:

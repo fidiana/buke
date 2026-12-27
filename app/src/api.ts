@@ -1,5 +1,6 @@
 import type { Micros } from '../shared/nutrients.ts'
 import type { Food, ParsedItem, Status } from '../shared/types.ts'
+import type { Heard } from './live.ts'
 import { toWav } from './wav.ts'
 
 const unreachable = 'Cannot reach the app server. Is it running?'
@@ -23,7 +24,7 @@ export async function transcribe(recording: Blob, signal: AbortSignal) {
   const audio = await toWav(recording).catch(() => {
     throw new Error('Could not read the recording. Try again, or type it instead.')
   })
-  return call<{ text: string }>('/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.type }, body: audio, signal })
+  return call<Heard>('/api/transcribe', { method: 'POST', headers: { 'Content-Type': audio.type }, body: audio, signal })
 }
 
 export const parseText = (text: string, signal: AbortSignal) =>

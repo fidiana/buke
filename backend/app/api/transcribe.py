@@ -19,6 +19,8 @@ router = APIRouter()
 
 class Transcript(BaseModel):
     text: str
+    # Words that may be misheard.
+    unsure: list[str]
 
 
 @lru_cache
@@ -46,7 +48,7 @@ async def transcribe(request: Request, listener: Annotated[Deepgram | None, Depe
         raise HTTPException(503, "Voice is not set up yet. Add DEEPGRAM_API_KEY to backend/.env and restart.")
     audio = await read_body(request)
     seconds = seconds_of(audio)
-    text = await listener.transcribe(audio)
+    heard = await listener.transcribe(audio)
     # Numbers only: what someone said stays out of the logs.
-    log.info("wrote down %.1f seconds of speech, %d letters", seconds, len(text))
-    return Transcript(text=text)
+    log.info("wrote down %.1f seconds of speech, %d letters", seconds, len(heard.text))
+    return Transcript(text=heard.text, unsure=heard.unsure)

@@ -1,10 +1,13 @@
+/** What was said, and the words that may be misheard. */
+export type Heard = { text: string; unsure: string[] }
+
 export type Live = {
   send: (piece: ArrayBuffer) => void
   /** Ends the sound and gives the final text. Fails when the live connection did not work. */
-  finish: () => Promise<string>
+  finish: () => Promise<Heard>
 }
 
-type Message = { text?: string; done?: boolean; error?: string }
+type Message = { text?: string; unsure?: string[]; done?: boolean; error?: string }
 
 /** The longest wait for the last words after talking stops. */
 const LAST_WORDS = 4000
@@ -20,12 +23,12 @@ export function listenLive(onText: (text: string) => void, signal: AbortSignal):
     else if (socket.readyState === WebSocket.OPEN) socket.send(data)
   }
 
-  const final = new Promise<string>((resolve, reject) => {
+  const final = new Promise<Heard>((resolve, reject) => {
     socket.onopen = () => waiting.splice(0).forEach((data) => socket.send(data))
     socket.onmessage = (event: MessageEvent<string>) => {
-      const { text, done, error } = JSON.parse(event.data) as Message
+      const { text, unsure, done, error } = JSON.parse(event.data) as Message
       if (error) return reject(new Error(error))
-      if (done) return resolve(text ?? '')
+      if (done) return resolve({ text: text ?? '', unsure: unsure ?? [] })
       if (text !== undefined && !signal.aborted) onText(text)
     }
     socket.onclose = () => reject(new Error('The live connection closed.'))

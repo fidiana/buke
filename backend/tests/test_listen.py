@@ -16,8 +16,10 @@ from app.speech.live import LiveDeepgram
 from app.speech.wav import MAX_BYTES
 
 
-def results(text, final=False) -> str:
-    return json.dumps({"type": "Results", "is_final": final, "channel": {"alternatives": [{"transcript": text}]}})
+def results(text, final=False, score=0.99) -> str:
+    words = [{"word": word, "confidence": score} for word in text.split()]
+    answer = {"transcript": text, "words": words}
+    return json.dumps({"type": "Results", "is_final": final, "channel": {"alternatives": [answer]}})
 
 
 class PretendDeepgram:
@@ -84,6 +86,15 @@ def test_words_come_back_while_they_are_corrected():
     assert messages[-1]["done"] is True
     assert deepgram.sound == b"\1\2" * 100 + b"\3\4" * 100
     assert deepgram.closed_properly
+
+
+def test_only_finished_words_count_as_unsure():
+    answers = [results("I skied", score=0.3), results("I had", final=True), results("skier", final=True, score=0.6)]
+    with PretendDeepgram(answers) as deepgram:
+        with client(LiveDeepgram("a-key", deepgram.address)).websocket_connect("/api/listen") as socket:
+            socket.send_text("stop")
+            last = until_the_end(socket)[-1]
+    assert last == {"text": "I had skier", "unsure": ["skier"], "done": True}
 
 
 def test_the_live_connection_keeps_the_privacy_promise_too():

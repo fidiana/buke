@@ -6,7 +6,7 @@ import { amountLabel, questionFor, saidCaloriesQuestion, type Option } from '../
 import { gramsOf, isReady, tooMuch, type Draft } from '../shared/draft.ts'
 import { scale } from '../shared/nutrition.ts'
 import { resolvePortion } from '../shared/portions.ts'
-import type { Food } from '../shared/types.ts'
+import type { Food, ParsedItem } from '../shared/types.ts'
 import type { AmountOption, DayTotal, FoodEntry } from './buke-ui/types.ts'
 import { shiftDay, type Entry, type Logged } from './db.ts'
 
@@ -148,6 +148,24 @@ export function questionText(draft: Draft): string {
 
 export const optionsOf = (draft: Draft): AmountOption[] =>
   (draft.question?.options ?? []).map((option, i) => ({ id: String(i), label: amountLabel(option) }))
+
+/** Words around a food that do not change which food it is. */
+const FILLER = /^(a|an|the|of|with|and|some|like|about|my|i|had|ate|cups?|glass|bowl|slices?|pieces?|spoons?|tablespoons?|teaspoons?|\d+)$/
+
+const wordsIn = (text: string) => text.toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []
+
+/** The foods named with a word the speech recognition was not sure of. */
+export function unsureFoods(items: ParsedItem[], unsure: string[]): ParsedItem[] {
+  const doubtful = new Set(unsure.flatMap(wordsIn).filter((word) => !FILLER.test(word)))
+  return items.filter((item) => wordsIn(item.spoken).some((word) => doubtful.has(word)))
+}
+
+/** "Did you mean Fage yogurt and ayran?": the foods as they were understood, without the database's details. */
+export function unsureText(items: ParsedItem[]): string {
+  const names = items.map((item) => [item.brand, item.food.split(',')[0]].filter(Boolean).join(' '))
+  const last = names.pop()
+  return `Did you mean ${names.length ? `${names.join(', ')} and ${last}` : last}?`
+}
 
 /** Runs a job for each item, a few at the same time, and keeps the order. */
 export async function severalAtOnce<T, R>(items: T[], job: (item: T) => Promise<R>, most = 4): Promise<R[]> {

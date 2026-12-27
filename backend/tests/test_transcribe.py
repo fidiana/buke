@@ -24,8 +24,12 @@ def recording(seconds=1.0, rate=16_000, channels=1) -> bytes:
     return file.getvalue()
 
 
-def heard(text: str) -> httpx2.Response:
-    return httpx2.Response(200, json={"results": {"channels": [{"alternatives": [{"transcript": text}]}]}})
+def heard(text: str, *scores: float) -> httpx2.Response:
+    """An answer from Deepgram, with a score for each word when they are given."""
+    words = [{"word": word, "confidence": score} for word, score in zip(text.split(), scores, strict=False)]
+    return httpx2.Response(
+        200, json={"results": {"channels": [{"alternatives": [{"transcript": text, "words": words}]}]}}
+    )
 
 
 class PretendDeepgram:
@@ -56,7 +60,7 @@ def test_gives_back_the_words():
     audio = recording()
     response = send(audio, deepgram)
     assert response.status_code == 200
-    assert response.json() == {"text": "I had 3 eggs."}
+    assert response.json() == {"text": "I had 3 eggs.", "unsure": []}
     assert deepgram.requests[0].content == audio
     assert deepgram.requests[0].headers["Authorization"] == "Token a-key"
 
@@ -79,8 +83,13 @@ def test_every_hint_is_sent_as_its_own_word():
     assert len(HINTS) <= 100
 
 
+def test_names_the_words_it_was_not_sure_of():
+    response = send(recording(), PretendDeepgram(heard("a cup of skier", 0.99, 0.98, 0.7, 0.67)))
+    assert response.json() == {"text": "a cup of skier", "unsure": ["skier"]}
+
+
 def test_silence_is_an_empty_text():
-    assert send(recording(), PretendDeepgram(heard(""))).json() == {"text": ""}
+    assert send(recording(), PretendDeepgram(heard(""))).json() == {"text": "", "unsure": []}
 
 
 @pytest.mark.parametrize(
@@ -107,7 +116,7 @@ def test_a_minute_is_fine_and_longer_is_not():
 
 @pytest.mark.parametrize("first", [httpx2.ConnectError("no network"), httpx2.Response(500), httpx2.Response(429)])
 def test_tries_once_more_after_a_hiccup(first):
-    assert send(recording(), PretendDeepgram(first, heard("eggs"))).json() == {"text": "eggs"}
+    assert send(recording(), PretendDeepgram(first, heard("eggs"))).json() == {"text": "eggs", "unsure": []}
 
 
 @pytest.mark.parametrize(

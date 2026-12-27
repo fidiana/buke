@@ -13,7 +13,7 @@ from urllib.parse import urlencode
 
 from websockets.asyncio.client import connect
 
-from app.speech.deepgram import OPTIONS
+from app.speech.deepgram import OPTIONS, Heard, read_answer
 from app.speech.wav import RATE
 
 log = logging.getLogger("buke")
@@ -34,7 +34,7 @@ class LiveDeepgram:
         self.key = key
         self.address = address
 
-    async def listen(self, audio: AsyncIterator[bytes]) -> AsyncIterator[str]:
+    async def listen(self, audio: AsyncIterator[bytes]) -> AsyncIterator[Heard]:
         """Gives everything heard so far, again and again, until the sound ends. The last one is the final text."""
         url = f"{self.address}?{urlencode(LIVE_OPTIONS, doseq=True)}"
         headers = {"Authorization": f"Token {self.key}"}
@@ -52,14 +52,17 @@ class LiveDeepgram:
             sending = asyncio.create_task(send_all())
             try:
                 certain: list[str] = []  # finished parts, which no longer change
+                unsure: list[str] = []  # only from finished parts: first guesses are often unsure
                 async for message in deepgram:
                     part = json.loads(message)
                     if part.get("type") != "Results":
                         continue
-                    text = part["channel"]["alternatives"][0]["transcript"].strip()
-                    yield " ".join(filter(None, [*certain, text]))
-                    if part.get("is_final") and text:
-                        certain.append(text)
+                    heard = read_answer(part["channel"])
+                    if part.get("is_final"):
+                        unsure += heard.unsure
+                    yield Heard(" ".join(filter(None, [*certain, heard.text])), list(unsure))
+                    if part.get("is_final"):
+                        certain.append(heard.text)
                 await sending
             finally:
                 sending.cancel()

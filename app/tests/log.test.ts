@@ -4,7 +4,7 @@ import { nextGrams } from '../src/amount.ts'
 import type { Entry } from '../src/db.ts'
 import {
   dayChoices, dayLabel, entryToFood, nextQuestion, optionsOf, prepare, questionText, recentPicks, resultPick, severalAtOnce, summary,
-  usualServing, weekOf, weightText,
+  unsureFoods, unsureText, usualServing, weekOf, weightText,
 } from '../src/log.ts'
 import { banana, item, ketchup, lettuce, oliveOil, pasta } from './fixtures.ts'
 
@@ -204,6 +204,27 @@ describe('changing an amount', () => {
     expect(nextGrams(1, -1, 97)).toBe(1)
     expect(nextGrams(325, 1, 900)).toBe(325)
     expect(nextGrams(5000, 1, 20)).toBe(5000)
+  })
+})
+
+describe('words that may be misheard', () => {
+  const skyr = item({ spoken: 'a cup of skier', food: 'skyr, plain' })
+  const fage = item({ spoken: 'some fahi yogurt', food: 'yogurt, greek, plain', brand: 'Fage' })
+  const eggs = item({ spoken: '3 eggs', food: 'egg, whole, boiled' })
+
+  it('asks only about foods named with an unsure word', () => {
+    expect(unsureFoods([skyr, eggs], ['skier'])).toEqual([skyr])
+    expect(unsureFoods([skyr, eggs], ['breakfast'])).toEqual([])
+  })
+
+  it('does not ask because of small words and numbers', () => {
+    expect(unsureFoods([skyr, eggs], ['a', 'of', 'cup', '3'])).toEqual([])
+  })
+
+  it('names the foods as they were understood', () => {
+    expect(unsureText([skyr])).toBe('Did you mean skyr?')
+    expect(unsureText([fage, skyr])).toBe('Did you mean Fage yogurt and skyr?')
+    expect(unsureText([eggs, fage, skyr])).toBe('Did you mean egg, Fage yogurt and skyr?')
   })
 })
 
