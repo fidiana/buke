@@ -25,8 +25,8 @@ HAIKU_WHOLE_DAY = [
 
 def test_the_sentence_file_is_complete():
     cases = load()
-    assert len(cases) == 76
-    assert len({case.id for case in cases}) == 76, "every id must be different"
+    assert len(cases) == 79
+    assert len({case.id for case in cases}) == 79, "every id must be different"
     assert sum(case.source == "real" for case in cases) == 3
 
 

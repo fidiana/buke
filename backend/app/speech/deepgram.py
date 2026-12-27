@@ -9,6 +9,7 @@ import logging
 import httpx2
 
 from app.api.errors import UserError
+from app.speech.hints import HINTS
 
 log = logging.getLogger("buke")
 
@@ -21,6 +22,7 @@ OPTIONS = {
     # Privacy: do not use the recording to improve Deepgram's models, and keep our words out of the usage records.
     "mip_opt_out": "true",
     "redact_usage": "true",
+    "keyterm": HINTS,
 }
 UNAVAILABLE = "Cannot write down speech right now. Try again in a minute, or type it instead."
 

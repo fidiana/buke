@@ -36,7 +36,7 @@ class LiveDeepgram:
 
     async def listen(self, audio: AsyncIterator[bytes]) -> AsyncIterator[str]:
         """Gives everything heard so far, again and again, until the sound ends. The last one is the final text."""
-        url = f"{self.address}?{urlencode(LIVE_OPTIONS)}"
+        url = f"{self.address}?{urlencode(LIVE_OPTIONS, doseq=True)}"
         headers = {"Authorization": f"Token {self.key}"}
         async with connect(url, additional_headers=headers, open_timeout=10) as deepgram:
 

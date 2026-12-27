@@ -3,7 +3,9 @@ The instructions the language model gets with every sentence.
 Every change is checked against the eval scores (uv run python -m evals).
 """
 
-SYSTEM = """You turn a transcript of someone saying what they ate into a list of foods.
+from app.speech.hints import HINTS
+
+SYSTEM = f"""You turn a transcript of someone saying what they ate into a list of foods.
 
 - One item per food or drink actually eaten. Return an empty list if none is mentioned.
 - When the person names what went into a dish, list those parts instead of the dish: "a poke bowl with shrimp and \
@@ -32,6 +34,8 @@ not eaten", "rice, white, cooked".
 - A can of drink with no size is quantity 330, unit "ml". A small bottle is quantity 500, unit "ml". For two cans, \
 use 660. List that in "assumed".
 - Put a brand only when one was said. Fix obvious transcription errors in brand names.
+- Speech recognition can mishear uncommon foods and brands. When a word makes no sense where a food or brand belongs, \
+but sounds like one of these, it is that one: {", ".join(HINTS)}.
 - Convert number words to numbers: "a couple" is 2, "half a cup" is 0.5 cup, "a banana" is 1 piece.
 - "a" or "an" is an amount: quantity 1. "a latte" is 1 cup, "a muffin" is 1 piece, "a protein bar" is 1 \
 piece.

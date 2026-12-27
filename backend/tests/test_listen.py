@@ -11,6 +11,7 @@ from websockets.sync.server import serve
 
 from app.api.listen import get_live_listener
 from app.main import create_app
+from app.speech.hints import HINTS
 from app.speech.live import LiveDeepgram
 from app.speech.wav import MAX_BYTES
 
@@ -92,6 +93,7 @@ def test_the_live_connection_keeps_the_privacy_promise_too():
             until_the_end(socket)
     assert deepgram.options["mip_opt_out"] == ["true"]
     assert deepgram.options["redact_usage"] == ["true"]
+    assert deepgram.options["keyterm"] == HINTS
 
 
 def test_too_much_sound_is_stopped():

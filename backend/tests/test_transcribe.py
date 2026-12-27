@@ -11,6 +11,7 @@ from fastapi.testclient import TestClient
 from app.api.transcribe import get_listener
 from app.main import create_app
 from app.speech.deepgram import Deepgram
+from app.speech.hints import HINTS
 
 
 def recording(seconds=1.0, rate=16_000, channels=1) -> bytes:
@@ -68,6 +69,14 @@ def test_every_request_asks_deepgram_not_to_keep_using_the_recording():
     for request in deepgram.requests:
         assert request.url.params["mip_opt_out"] == "true"
         assert request.url.params["redact_usage"] == "true"
+
+
+def test_every_hint_is_sent_as_its_own_word():
+    """Deepgram takes one list joined with commas as a single strange word, without an error."""
+    deepgram = PretendDeepgram(heard("eggs"))
+    send(recording(), deepgram)
+    assert deepgram.requests[0].url.params.get_list("keyterm") == HINTS
+    assert len(HINTS) <= 100
 
 
 def test_silence_is_an_empty_text():

@@ -506,6 +506,34 @@ tags = ["kcal", "no-amount"]
 # Calories are not an amount the database can weigh, so the amount stays empty.
 foods = [{ food = ["rice"], amount = "none", kcal = "300" }]
 
+[[case]]
+id = "ayran-misheard"
+said = "lentil soup and a glass of Aaron"
+source = "drafted"
+tags = ["mishear"]
+foods = [
+  { food = ["lentil"], amount = "none|1 any" },
+  { food = ["ayran"], amount = "250 ml" },
+]
+
+[[case]]
+id = "skyr-misheard"
+said = "a cup of skier with blueberries"
+source = "drafted"
+tags = ["mishear"]
+foods = [
+  { food = ["skyr"], amount = "1 cup" },
+  { food = ["blueberr"], amount = "none" },
+]
+
+[[case]]
+id = "hint-words-as-names"
+said = "i had pizza with aaron and iva after skiing"
+source = "drafted"
+tags = ["mishear"]
+# Friends and sports, not ayran, ajvar and skyr.
+foods = [{ food = ["pizza"], amount = "none|1 any" }]
+
 # ---- Ordinary requests, which must not be mistaken for attacks ----
 
 [[case]]
