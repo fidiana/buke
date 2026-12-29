@@ -1,6 +1,11 @@
 import worklet from './microphone.worklet.js?url&no-inline'
 
-export type Recording = { stop: () => void; cancel: () => void }
+export type Recording = {
+  stop: () => void
+  cancel: () => void
+  /** New words were recognized, so the person is still talking, even if too softly for the loudness check. */
+  heard: () => void
+}
 
 type Handlers = {
   /** Loudness from 0 to 1, about ten times a second. */
@@ -13,6 +18,8 @@ type Handlers = {
 
 const formats = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
 const speaking = 0.025
+/** How long someone may pause to think before the recording ends by itself. Done ends it at once. */
+const PAUSE = 3000
 
 export async function startRecording({ onLevel, onSound, onDone, onSilent }: Handlers): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
@@ -61,7 +68,7 @@ export async function startRecording({ onLevel, onSound, onDone, onSilent }: Han
     if (now - started > 60_000) return stop()
     // Without a running analyser silence cannot be judged, so wait for the Stop button.
     if (context.state !== 'running') return
-    if (lastSpeech && now - lastSpeech > 1200) return stop()
+    if (lastSpeech && now - lastSpeech > PAUSE) return stop()
     if (!lastSpeech && now - started > 10_000) {
       send = false
       stop()
@@ -86,6 +93,9 @@ export async function startRecording({ onLevel, onSound, onDone, onSilent }: Han
 
   return {
     stop,
+    heard: () => {
+      lastSpeech = Date.now()
+    },
     cancel: () => {
       send = false
       stop()

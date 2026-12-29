@@ -181,7 +181,12 @@ export function App() {
       setStep({ kind: 'listening', transcript: '', level: 0 })
       // Opened with the first sound, not while the browser is still asking to use the microphone.
       let live: Live | undefined
-      const show = (transcript: string) => setStep((now) => (now.kind === 'listening' ? { ...now, transcript } : now))
+      let shown = ''
+      const show = (transcript: string) => {
+        if (transcript !== shown) recording.current?.heard()
+        shown = transcript
+        setStep((now) => (now.kind === 'listening' ? { ...now, transcript } : now))
+      }
       const started = await startRecording({
         onSound: (piece) => (live ??= listenLive(show, signal)).send(piece),
         onLevel: (level) => setStep((now) => (now.kind === 'listening' ? { ...now, level } : now)),
