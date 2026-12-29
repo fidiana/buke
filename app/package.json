@@ -7,6 +7,8 @@
     "dev": "concurrently -k -n python,web \"npm:dev:python\" \"npm:dev:web\"",
     "dev:python": "uv run --directory ../backend uvicorn app.main:app --reload --port 8000",
     "dev:web": "vite",
+    "phone": "concurrently -k -n python,web \"npm:dev:python\" \"npm:phone:web\"",
+    "phone:web": "vite --mode phone",
     "typecheck": "tsc --noEmit",
     "test": "vitest run",
     "build": "tsc --noEmit && vite build"
@@ -28,6 +30,7 @@
     "@types/node": "^26.6.11",
     "@types/react": "^19.3.3",
     "@types/react-dom": "^19.3.0",
+    "@vitejs/plugin-basic-ssl": "^2.3.0",
     "@vitejs/plugin-react": "^6.3.0",
     "concurrently": "^10.0.7",
     "fake-indexeddb": "^6.2.8",
