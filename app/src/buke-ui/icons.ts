@@ -9,6 +9,7 @@ import carbsEmpty from './icons/carbs-empty.svg';
 export { default as logo } from './icons/logo.svg';
 export { default as mic } from './icons/mic.svg';
 export { default as listeningMic } from './icons/listening-mic.svg';
+export { default as breadReading } from './icons/bread-reading.svg';
 export { default as searchIcon } from './icons/search.svg';
 export { default as keyboard } from './icons/keyboard.svg';
 export { default as camera } from './icons/camera.svg';

@@ -39,4 +39,6 @@ export type LogStep =
   | { kind: 'listening'; transcript: string; level?: number }
   | { kind: 'search'; foods: FoodEntry[]; addedIds: string[]; loading?: boolean }
   | { kind: 'photo' }
+  /** Waiting for an answer. message says what is being done. */
+  | { kind: 'loading'; heard: string; message: string }
   | { kind: 'question'; heard: string; question: string; options: AmountOption[] };

@@ -435,6 +435,31 @@ body {
 @keyframes bk-blink {
   50% { opacity: 0; }
 }
+/* The bread turning a page: 12 frames side by side, played like the mic. */
+.bk-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.bk-loader-bread {
+  width: 168px;
+  height: 128px;
+  overflow: hidden;
+}
+.bk-loader-bread img {
+  display: block;
+  width: 1200%;
+  height: 100%;
+  max-width: none;
+  animation: bk-play 1.8s steps(12) infinite;
+}
+.bk-card .bk-loader p {
+  margin-top: 10px;
+  font: 400 27px/28px var(--bk-display);
+}
+.bk-search-list .bk-loader {
+  padding-top: 32px;
+}
 /* Short screens: a smaller mic, so the calories stay visible above the card. */
 @container (max-height: 622px) {
   .bk-card-listening {

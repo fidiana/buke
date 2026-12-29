@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { num } from './format';
 import { searchIcon } from './icons';
+import { Loader } from './Loader';
 import type { FoodEntry } from './types';
 
 const PLUS = 'M6 1h2v5h5v2H8v5H6V8H1V6h5z';
@@ -49,11 +50,14 @@ export function FoodSearch({ foods, addedIds, caloriesLeft, loading = false, ini
         />
       </div>
 
-      <div className="bk-search-heading" role="status">
-        {loading ? 'Searching' : searching ? 'Results' : 'Eaten lately'}
-      </div>
+      {!loading && (
+        <div className="bk-search-heading" role="status">
+          {searching ? 'Results' : 'Eaten lately'}
+        </div>
+      )}
       <div className="bk-search-list">
-        {foods.map((food) => {
+        {loading && <Loader message="Searching…" />}
+        {!loading && foods.map((food) => {
           const added = addedIds.includes(food.id);
           return (
             <div key={food.id} className="bk-result" data-added={added || undefined}>

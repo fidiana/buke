@@ -102,6 +102,12 @@ export function App() {
     setStep({ kind: 'question', heard, question, options: actions.map((a) => button[a]) })
   }
 
+  /** The card while something is being worked out. */
+  const wait = (text: string, heard = '') => {
+    setFlow({ kind: 'message' })
+    setStep({ kind: 'loading', heard, message: text })
+  }
+
   // ---- Say ----
   const ask = (drafts: Draft[], from: number, transcript: string) => {
     const index = nextQuestion(drafts, from)
@@ -141,13 +147,13 @@ export function App() {
     })
 
   const askAmounts = async (found: Promise<Draft[]>, transcript: string, signal: AbortSignal) => {
-    tell('Finding your food…', [], `“${transcript}”`)
+    wait('Finding your food…', `“${transcript}”`)
     const drafts = await found
     if (!signal.aborted) ask(prepare(limitQuestions(drafts)), 0, transcript)
   }
 
   const understand = async ({ text: transcript, unsure }: Heard, signal: AbortSignal) => {
-    tell('Finding your food…', [], `“${transcript}”`)
+    wait('Finding your food…', `“${transcript}”`)
     const { items } = await parseText(transcript, signal)
     if (signal.aborted) return
     if (!items.length) return tell('No food was found in that. Try again.', ['say', 'type'], `“${transcript}”`)
@@ -200,7 +206,7 @@ export function App() {
             const heard = await (live?.finish() ?? Promise.reject()).catch(async () => {
               // The live connection failed, so send the whole recording instead.
               if (signal.aborted) return { text: '', unsure: [] }
-              tell('Writing down what you said…', [])
+              wait('Writing down what you said…')
               return transcribe(audio, signal)
             })
             if (signal.aborted) return

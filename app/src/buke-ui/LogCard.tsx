@@ -1,6 +1,7 @@
 import { useLayoutEffect, useRef, type ReactNode } from 'react';
 import { FoodSearch } from './FoodSearch';
 import { listeningMic } from './icons';
+import { Loader } from './Loader';
 import type { FoodEntry, LogStep } from './types';
 
 // The mic picture holds four frames side by side: quiet, loud, medium, loudest.
@@ -106,6 +107,13 @@ export function LogCard({
           <button type="button" className="bk-button bk-button-blue" onClick={onTakePhoto}>
             Take photo
           </button>
+        </div>
+      )}
+
+      {step.kind === 'loading' && (
+        <div>
+          <p className="bk-heard">{step.heard}</p>
+          <Loader message={step.message} />
         </div>
       )}
 
