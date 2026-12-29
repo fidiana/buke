@@ -1,0 +1,124 @@
+/* Bukë's additions to the design, using its own colours and type. theme.css stays as it was delivered. */
+
+/* The date in the header opens the day chooser; it keeps the soft colour of the plain date. */
+.bk-app .bk-date {
+  min-height: 44px;
+  background: transparent;
+  color: var(--bk-soft);
+  text-decoration: underline dotted;
+  text-underline-offset: 4px;
+}
+
+/* The micronutrients pop-up on the Food page: as tall as the page, with its own scrolling list. */
+.bk-card.bk-micros {
+  top: 10px;
+  justify-content: flex-start;
+  z-index: 5;
+}
+.bk-micros .bk-card-title {
+  margin-right: 36px;
+}
+.bk-micros-list {
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bk-micros-list .bk-group-head {
+  margin-top: 10px;
+}
+
+/* A camera problem, written inside the viewfinder. */
+.bk-camera-problem {
+  position: absolute;
+  inset: 0;
+  display: grid;
+  place-items: center;
+  padding: 0 24px;
+  text-align: center;
+}
+
+/* "See micronutrients" under the Food total: lined up with the total's rule, with room above the page's edge. */
+.bk-app .bk-food > .bk-button-lilac {
+  width: calc(100% - 14px);
+  margin: 12px 3px 14px 11px;
+}
+
+/* Typing the sentence until voice works: the search box, made tall enough for a sentence. */
+.bk-card-sentence .bk-heard {
+  margin-top: 4px;
+}
+.bk-search-box.bk-sentence-box {
+  height: auto;
+  margin-top: 4px;
+}
+.bk-sentence-box textarea {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  padding: 10px 12px;
+  border: 0;
+  border-radius: var(--bk-corner);
+  background: transparent;
+  color: var(--bk-ink);
+  font: 600 19px/1.25 var(--bk-body);
+  resize: none;
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bk-sentence-box textarea::placeholder {
+  color: var(--bk-soft);
+  opacity: 1;
+}
+.bk-app .bk-card-sentence .bk-button:disabled {
+  opacity: 0.6;
+  cursor: default;
+}
+
+/* The pages slide inside this panel. Focusing a button mid-slide made the browser scroll it sideways, and it stayed. */
+.bk-app .bk-panel {
+  overflow: clip;
+}
+
+/* One food, opened from the notebook or the search. */
+.bk-card.bk-food-card {
+  z-index: 5;
+  font-size: 19px;
+}
+.bk-food-card .bk-card-title {
+  margin-right: 36px;
+}
+.bk-food-card .bk-heard {
+  margin-bottom: 0;
+}
+.bk-app .bk-food-card .bk-step:disabled {
+  opacity: 0.4;
+  cursor: default;
+}
+.bk-food-macros {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  padding: 14px 0 2px;
+  text-align: center;
+}
+.bk-food-macros span {
+  display: block;
+}
+.bk-food-actions {
+  display: flex;
+  gap: 14px;
+  margin: 16px 3px 0;
+}
+.bk-app .bk-food-actions .bk-button {
+  flex: 1;
+  width: auto;
+  margin: 0;
+}
+
+/* The sentence above a question: a long one is cut after four lines, so the buttons stay in view. */
+.bk-card-question .bk-heard {
+  display: -webkit-box;
+  overflow: hidden;
+  -webkit-box-orient: vertical;
+  -webkit-line-clamp: 4;
+}

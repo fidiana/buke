@@ -1,0 +1,16 @@
+# What never goes into the container: secrets, things that are rebuilt inside it anyway, and recordings.
+**/.env
+**/.env.*
+!**/.env.example
+**/node_modules
+**/dist
+**/.venv
+**/__pycache__
+**/.pytest_cache
+**/.ruff_cache
+.git
+recordings/
+**/*.wav
+**/*.webm
+**/*.m4a
+**/*.mp3

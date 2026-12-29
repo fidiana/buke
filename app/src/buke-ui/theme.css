@@ -1,0 +1,855 @@
+@import '@fontsource/jersey-20/400.css';
+@import '@fontsource/dosis/600.css';
+@import '@fontsource/dosis/700.css';
+
+/* ---- Tokens: change the look here ---- */
+:root {
+  --bk-ink: #351c21;
+  --bk-soft: #665958;
+  --bk-cream: #fff5ea;
+  --bk-paper: #fffaf3;
+  --bk-peach: #fcc19d;
+  --bk-peach-dot: #fbdcc4;
+  --bk-pink: #f3aebd;
+  --bk-pink-deep: #d98a9c;
+  --bk-rose: #d27689;
+  --bk-mint: #a8d8ba;
+  --bk-mint-pale: #d3ecdc;
+  --bk-mint-light: #cfe9d5;
+  --bk-mint-mist: #e6f4ea;
+  --bk-mint-deep: #7dbb98;
+  --bk-blue: #a7cbe9;
+  --bk-blue-pale: #d4e6f3;
+  --bk-blue-deep: #7fa9cf;
+  --bk-violet: #b19ad6;
+  --bk-violet-pale: #e2d7f0;
+  --bk-violet-mist: #eadff5;
+  --bk-violet-deep: #8f77bb;
+  --bk-lilac: #ccb2e1;
+
+  --bk-display: 'Jersey 20', sans-serif;
+  --bk-body: Dosis, system-ui, sans-serif;
+
+  /* The outline of buttons and boxes, softly rounded like the folder tabs. Small boxes use the smaller corner. */
+  --bk-outline: 0 0 0 3px var(--bk-ink);
+  --bk-corner: 9px;
+  --bk-corner-small: 6px;
+}
+
+body {
+  margin: 0;
+  background: var(--bk-cream);
+}
+
+/* ---- Shell ---- */
+.bk-app {
+  box-sizing: border-box;
+  width: 100%;
+  max-width: 430px;
+  height: 100dvh;
+  margin: 0 auto;
+  padding: max(28px, env(safe-area-inset-top) + 8px) 20px max(24px, env(safe-area-inset-bottom));
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  background: radial-gradient(var(--bk-peach-dot) 1.5px, transparent 1.6px) 0 0 / 12px 12px var(--bk-cream);
+  color: var(--bk-ink);
+  font: 600 17px/1.25 var(--bk-body);
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+.bk-app button {
+  font: inherit;
+  color: inherit;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+}
+.bk-app :is(button, input, textarea):focus-visible {
+  outline: 3px solid var(--bk-violet-deep);
+  outline-offset: 4px;
+}
+.bk-soft {
+  color: var(--bk-soft);
+}
+.bk-nowrap {
+  white-space: nowrap;
+}
+.bk-header {
+  flex: none;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  height: 44px;
+  margin-bottom: 16px;
+}
+.bk-brand {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font: 400 34px/1 var(--bk-display);
+}
+.bk-brand img {
+  width: 33px;
+  height: 42px;
+}
+
+/* ---- Folder tabs ---- */
+.bk-tabs {
+  flex: none;
+  display: flex;
+  justify-content: center;
+  height: 53px;
+  margin-bottom: -3px;
+}
+.bk-app .bk-tab {
+  position: relative;
+  top: 6px;
+  flex: none;
+  width: 134px;
+  height: 53px;
+  padding: 0 0 3px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: 5px;
+  background: transparent;
+  font: 400 23px/1 var(--bk-display);
+}
+.bk-tab + .bk-tab {
+  margin-left: -38px;
+}
+.bk-app .bk-tab[data-place='open'] {
+  top: 0;
+}
+/* Closed tabs shift their label away from the tab that covers them. */
+.bk-app .bk-tab[data-place='before'] {
+  padding-right: 14px;
+}
+.bk-app .bk-tab[data-place='after'] {
+  padding-left: 14px;
+}
+.bk-tab > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 53px;
+}
+.bk-tab > img,
+.bk-tab > span {
+  position: relative;
+}
+.bk-tab > img {
+  width: 22px;
+  height: 22px;
+}
+.bk-tab-edge {
+  fill: none;
+  stroke: var(--bk-ink);
+  stroke-width: 3;
+}
+.bk-tab-0 { --tab: var(--bk-violet-pale); }
+.bk-tab-1 { --tab: var(--bk-mint-pale); }
+.bk-tab-2 { --tab: var(--bk-blue-pale); }
+.bk-tab-0[data-place='open'] { --tab: var(--bk-violet); }
+.bk-tab-1[data-place='open'] { --tab: var(--bk-mint); }
+.bk-tab-2[data-place='open'] { --tab: var(--bk-blue); }
+.bk-tab-fill {
+  fill: var(--tab);
+}
+@media (max-width: 374px) {
+  .bk-app .bk-tab {
+    width: 120px;
+  }
+  .bk-tab + .bk-tab {
+    margin-left: -32px;
+  }
+}
+
+/* ---- Swipe pages ---- */
+.bk-panel {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  z-index: 3;
+  overflow: hidden;
+  background: var(--bk-paper);
+  border: 3px solid var(--bk-ink);
+  border-radius: 18px;
+}
+.bk-track {
+  display: flex;
+  height: 100%;
+  touch-action: pan-y pinch-zoom;
+}
+.bk-page {
+  flex: 0 0 100%;
+  min-width: 0;
+  height: 100%;
+  position: relative;
+  overflow: hidden;
+  container-type: size;
+}
+
+/* ---- Today ---- */
+.bk-today {
+  position: relative;
+  height: 100%;
+  display: flex;
+  flex-direction: column;
+}
+.bk-scene-scroll {
+  flex: 1;
+  min-height: 0;
+  position: relative;
+  overflow: hidden auto;
+  scrollbar-width: none;
+}
+.bk-sky {
+  position: absolute;
+  inset: 0 0 auto;
+  height: 216px;
+  background: url(./icons/fade-today.svg) 0 0 / 360px 216px repeat-x;
+}
+.bk-scene {
+  flex: none;
+  position: relative;
+  width: 344px;
+  height: 500px;
+  margin: 0 auto;
+}
+@media (max-width: 389px) {
+  .bk-scene {
+    margin-inline: calc((100% - 344px) / 2);
+  }
+}
+.bk-spark {
+  position: absolute;
+  height: auto;
+}
+.bk-left {
+  position: absolute;
+  left: 24px;
+  top: 16px;
+}
+.bk-left-label {
+  font-size: 19px;
+  font-weight: 700;
+}
+.bk-left-number {
+  margin-top: 8px;
+  font: 400 108px/0.8 var(--bk-display);
+}
+.bk-route {
+  position: absolute;
+  inset: 0;
+  fill: none;
+  stroke: var(--bk-violet-deep);
+  stroke-width: 3;
+  stroke-dasharray: 3 7;
+}
+.bk-app .bk-macro {
+  position: absolute;
+  width: 112px;
+  background: transparent;
+  text-align: center;
+}
+.bk-macro-protein { left: 24px; top: 146px; }
+.bk-macro-fat { left: 214px; top: 228px; }
+.bk-macro-carbs { left: 24px; top: 346px; }
+.bk-fill {
+  display: block;
+  position: relative;
+  width: 112px;
+  height: 96px;
+}
+.bk-fill img {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 112px;
+  height: 96px;
+  max-width: none;
+}
+.bk-fill-level {
+  position: absolute;
+  left: 0;
+  bottom: 0;
+  width: 112px;
+  overflow: hidden;
+  transition: height 0.7s;
+}
+.bk-macro-name {
+  display: block;
+  margin-top: 2px;
+  font: 400 25px/1 var(--bk-display);
+}
+.bk-macro-amount {
+  display: block;
+  color: var(--bk-soft);
+}
+.bk-log {
+  flex: none;
+  position: relative;
+  padding: 3px 25px 16px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 18px;
+  text-align: center;
+}
+.bk-app .bk-log-button {
+  width: 100%;
+  height: 72px;
+  display: grid;
+  place-items: center;
+  background: var(--bk-mint);
+  border-radius: var(--bk-corner);
+  box-shadow: inset 0 -6px 0 var(--bk-mint-deep), inset 0 4px 0 var(--bk-mint-light), var(--bk-outline);
+}
+.bk-log-button img {
+  width: 48px;
+  height: 48px;
+}
+.bk-log-name {
+  margin-top: 9px;
+  font-size: 18px;
+}
+
+/* Not enough height for the zigzag (a phone browser with its toolbars showing):
+   put the three icons in one row so the logging buttons stay in view. */
+@container (max-height: 622px) {
+  .bk-scene {
+    height: 300px;
+  }
+  .bk-route,
+  .bk-spark:nth-of-type(n + 3) {
+    display: none;
+  }
+  .bk-macro-protein { left: 6px; top: 150px; }
+  .bk-macro-fat { left: 116px; top: 150px; }
+  .bk-macro-carbs { left: 226px; top: 150px; }
+}
+
+/* ---- Card: say, type, snap, confirm ---- */
+.bk-card {
+  position: absolute;
+  left: 10px;
+  right: 10px;
+  bottom: 10px;
+  box-sizing: border-box;
+  min-height: 226px;
+  padding: 18px 18px 20px;
+  display: flex;
+  flex-direction: column;
+  justify-content: center;
+  background: var(--bk-paper);
+  border: 3px solid var(--bk-ink);
+  border-radius: 14px;
+}
+.bk-card p {
+  margin: 0;
+}
+.bk-app .bk-close {
+  position: absolute;
+  right: 4px;
+  top: 4px;
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+.bk-close path {
+  fill: var(--bk-ink);
+}
+.bk-card-title {
+  font-size: 21px;
+  font-weight: 700;
+}
+.bk-app .bk-button {
+  display: block;
+  width: 100%;
+  height: 56px;
+  padding-bottom: 5px;
+  background: var(--face);
+  border-radius: var(--bk-corner);
+  box-shadow: inset 0 -5px 0 var(--edge), var(--bk-outline);
+  font: 400 26px/1.25 var(--bk-display);
+}
+.bk-app .bk-button-pink { --face: var(--bk-pink); --edge: var(--bk-pink-deep); width: calc(100% - 6px); height: 54px; margin: 18px 3px 0; }
+.bk-app .bk-button-lilac { --face: var(--bk-lilac); --edge: var(--bk-violet); flex: none; width: calc(100% - 6px); height: 54px; margin: 15px 3px 0; }
+.bk-app .bk-button-blue { --face: var(--bk-blue); --edge: var(--bk-blue-deep); margin-top: 32px; }
+.bk-card-listening {
+  min-height: 356px;
+  padding: 16px 15px 18px;
+  background: var(--bk-violet-mist);
+}
+/* Four frames side by side. The picture slides left one frame at a time. */
+.bk-mic {
+  width: 114px;
+  height: 126px;
+  margin: -6px auto 0;
+  overflow: hidden;
+}
+.bk-mic img {
+  display: block;
+  width: 400%;
+  height: 100%;
+  max-width: none;
+  animation: bk-play 1.1s steps(4) infinite;
+}
+@keyframes bk-play {
+  to { transform: translateX(-100%); }
+}
+.bk-speech-title {
+  margin: 4px 0 12px;
+  font: 400 27px/28px var(--bk-display);
+  text-align: center;
+}
+.bk-transcript {
+  height: 72px;
+  margin: 0 3px;
+  padding: 4px 12px 7px;
+  overflow: hidden;
+  background: var(--bk-paper);
+  border-radius: var(--bk-corner);
+  box-shadow: var(--bk-outline);
+}
+.bk-transcript p {
+  min-height: 72px;
+  font-size: 18px;
+  line-height: 24px;
+  background: url(./icons/note-line.svg) 0 0 / 8px 24px;
+}
+.bk-caret {
+  display: inline-block;
+  width: 3px;
+  height: 16px;
+  margin-left: 3px;
+  vertical-align: -2px;
+  background: var(--bk-rose);
+  animation: bk-blink 1s steps(1) infinite;
+}
+@keyframes bk-blink {
+  50% { opacity: 0; }
+}
+/* The bread turning a page: 12 frames side by side, played like the mic. */
+.bk-loader {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+}
+.bk-loader-bread {
+  width: 168px;
+  height: 128px;
+  overflow: hidden;
+}
+.bk-loader-bread img {
+  display: block;
+  width: 1200%;
+  height: 100%;
+  max-width: none;
+  animation: bk-play 1.8s steps(12) infinite;
+}
+.bk-card .bk-loader p {
+  margin-top: 10px;
+  font: 400 27px/28px var(--bk-display);
+}
+.bk-search-list .bk-loader {
+  padding-top: 32px;
+}
+/* Short screens: a smaller mic, so the calories stay visible above the card. */
+@container (max-height: 622px) {
+  .bk-card-listening {
+    min-height: 0;
+  }
+  .bk-mic {
+    width: 76px;
+    height: 84px;
+  }
+}
+.bk-card-search {
+  top: 10px;
+  padding: 15px 14px;
+}
+.bk-search {
+  flex: 1;
+  min-height: 0;
+  display: flex;
+  flex-direction: column;
+}
+.bk-search-title {
+  font: 400 29px/28px var(--bk-display);
+}
+.bk-search-left {
+  margin-top: 2px;
+  color: var(--bk-soft);
+  font-size: 17px;
+}
+.bk-search-box {
+  flex: none;
+  position: relative;
+  height: 50px;
+  margin: 15px 3px 0;
+  background: #ffffff;
+  border-radius: var(--bk-corner);
+  box-shadow: var(--bk-outline);
+}
+.bk-search-box img {
+  position: absolute;
+  left: 13px;
+  top: 13px;
+  width: 24px;
+  height: 24px;
+}
+.bk-search-box input {
+  display: block;
+  box-sizing: border-box;
+  width: 100%;
+  height: 50px;
+  padding: 0 12px 2px 48px;
+  border: 0;
+  border-radius: var(--bk-corner);
+  background: transparent;
+  color: var(--bk-ink);
+  font: 600 19px/1.25 var(--bk-body);
+  user-select: text;
+  -webkit-user-select: text;
+}
+.bk-search-box input::placeholder {
+  color: var(--bk-soft);
+  opacity: 1;
+}
+.bk-search-heading {
+  margin: 18px 0 0 3px;
+  color: var(--bk-soft);
+  font-size: 17px;
+}
+.bk-search-list {
+  flex: 1;
+  min-height: 0;
+  margin-top: 2px;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+.bk-result {
+  box-sizing: border-box;
+  height: 57px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 46px;
+  border-bottom: 2px dashed var(--bk-lilac);
+}
+.bk-result[data-added] {
+  background: var(--bk-mint-mist);
+}
+.bk-app .bk-result-open {
+  padding-left: 3px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) auto;
+  gap: 12px;
+  align-items: center;
+  background: transparent;
+  text-align: left;
+}
+.bk-app .bk-result-add {
+  padding-right: 3px;
+  display: grid;
+  place-items: center end;
+  background: transparent;
+}
+.bk-app .bk-result button:focus-visible {
+  outline-offset: -3px;
+}
+.bk-result-text {
+  line-height: 1.15;
+}
+.bk-result-name {
+  display: block;
+  overflow: hidden;
+  font-size: 18px;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.bk-result-amount {
+  display: block;
+  color: var(--bk-soft);
+  font-size: 16px;
+}
+.bk-result-calories {
+  font: 400 24px/1 var(--bk-display);
+}
+.bk-result-mark {
+  width: 28px;
+  height: 28px;
+  margin: 3px;
+  display: grid;
+  place-items: center;
+  background: #ffffff;
+  border-radius: var(--bk-corner-small);
+  box-shadow: var(--bk-outline);
+}
+.bk-result[data-added] .bk-result-mark {
+  background: var(--bk-mint);
+}
+.bk-result-mark path {
+  fill: var(--bk-ink);
+}
+.bk-card .bk-search-none {
+  margin: 18px 3px 0;
+  font-size: 18px;
+}
+.bk-card .bk-photo-title {
+  margin: 0 40px 20px 0;
+}
+.bk-viewfinder {
+  position: relative;
+  height: 164px;
+  overflow: hidden;
+  background: var(--bk-peach);
+  box-shadow: 0 0 0 3px var(--bk-ink);
+}
+.bk-viewfinder > :is(video, img) {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  object-fit: cover;
+}
+.bk-viewfinder > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  fill: none;
+  stroke: var(--bk-paper);
+  stroke-width: 4;
+}
+.bk-card .bk-heard {
+  margin: 0 36px 12px 0;
+  color: var(--bk-soft);
+}
+.bk-card .bk-question {
+  margin-bottom: 16px;
+}
+.bk-options {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 14px;
+  padding: 0 3px;
+}
+.bk-app .bk-option {
+  min-height: 58px;
+  padding: 5px 4px 10px;
+  background: var(--bk-lilac);
+  border-radius: var(--bk-corner);
+  box-shadow: inset 0 -5px 0 var(--bk-violet), var(--bk-outline);
+  font: 400 21px/1 var(--bk-display);
+  overflow-wrap: anywhere;
+}
+
+/* ---- Food ---- */
+.bk-food {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 0 24px 0 14px;
+  display: flex;
+  flex-direction: column;
+  background: url(./icons/fade-food.svg) 0 0 / 360px 78px repeat-x;
+}
+.bk-food-list {
+  display: flow-root;
+  flex: 1;
+  min-height: 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+}
+/* A ruled page, starting where the gradient fades: every line of text is one 36px rule, and the empty rules go on. */
+.bk-notebook {
+  box-sizing: border-box;
+  min-height: calc(100% - 54px);
+  margin: 54px 0 0 8px;
+  padding: 0;
+  list-style: none;
+  background:
+    linear-gradient(var(--bk-pink), var(--bk-pink)) 22px 0 / 2px 100% no-repeat,
+    url(./icons/note-line.svg) 0 -3px / 12px 36px;
+}
+.bk-notebook li {
+  padding-left: 34px;
+  font-size: 18px;
+  line-height: 36px;
+}
+.bk-app .bk-note {
+  width: 100%;
+  display: flex;
+  justify-content: space-between;
+  gap: 12px;
+  background: transparent;
+  text-align: left;
+}
+.bk-app .bk-note:focus-visible {
+  outline-offset: -3px;
+}
+/* No line height of its own, so the smaller type cannot make a row taller than its rule. */
+.bk-notebook .bk-food-amount {
+  line-height: 0;
+}
+.bk-note-calories {
+  height: 36px;
+  font: 400 23px/36px var(--bk-display);
+}
+.bk-group-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-bottom: 6px;
+  font: 400 27px/1.1 var(--bk-display);
+}
+.bk-food-row {
+  display: flex;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 4px 0;
+  font-size: 18px;
+}
+.bk-food-amount {
+  color: var(--bk-soft);
+  font-size: 16px;
+  white-space: nowrap;
+}
+.bk-food-total {
+  flex: none;
+  display: flex;
+  justify-content: space-between;
+  align-items: baseline;
+  margin-left: 8px;
+  padding: 13px 0 14px;
+  border-top: 3px solid var(--bk-ink);
+  font: 400 29px/1 var(--bk-display);
+}
+
+/* ---- Goals ---- */
+.bk-goals {
+  box-sizing: border-box;
+  height: 100%;
+  padding: 20px 17px 0;
+  overflow-y: auto;
+  scrollbar-width: none;
+  background: url(./icons/fade-goals.svg) 0 0 / 360px 78px repeat-x;
+}
+.bk-stars {
+  position: relative;
+  height: 232px;
+  margin: 3px;
+  background: var(--bk-ink);
+  border-radius: var(--bk-corner);
+  box-shadow: var(--bk-outline), inset 0 0 0 3px var(--bk-violet);
+  color: var(--bk-cream);
+}
+.bk-stars > svg {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+}
+.bk-stars-goal {
+  stroke: var(--bk-mint);
+  stroke-width: 2;
+  stroke-dasharray: 7 6;
+}
+.bk-stars-line {
+  fill: none;
+  stroke: var(--bk-violet);
+  stroke-width: 2.5;
+  stroke-dasharray: 2.5 6;
+}
+.bk-stars img {
+  position: absolute;
+  width: 22px;
+  height: 22px;
+  margin-left: -11px;
+}
+.bk-stars-value,
+.bk-stars-day {
+  position: absolute;
+  width: 44px;
+  margin-left: -22px;
+  text-align: center;
+}
+.bk-stars-value {
+  font-size: 15px;
+}
+.bk-stars-day {
+  bottom: 12px;
+  color: var(--bk-lilac);
+  font: 400 20px/1 var(--bk-display);
+}
+.bk-stars-day[data-today] {
+  color: var(--bk-peach);
+}
+.bk-goal-rows {
+  padding: 10px 5px 0;
+  font-size: 19px;
+}
+.bk-goal {
+  display: grid;
+  grid-template-columns: 1fr 44px 80px 44px;
+  align-items: center;
+  height: 59px;
+  border-bottom: 2px dashed var(--bk-lilac);
+}
+.bk-goal-value {
+  text-align: center;
+  font: 400 26px/1 var(--bk-display);
+}
+.bk-app .bk-step {
+  width: 44px;
+  height: 44px;
+  display: grid;
+  place-items: center;
+  background: transparent;
+}
+.bk-step-box {
+  width: 28px;
+  height: 28px;
+  border-radius: var(--bk-corner-small);
+  box-shadow: var(--bk-outline);
+}
+.bk-minus {
+  background: linear-gradient(var(--bk-ink), var(--bk-ink)) center / 12px 3px no-repeat var(--bk-blue-pale);
+}
+.bk-plus {
+  background:
+    linear-gradient(var(--bk-ink), var(--bk-ink)) center / 13px 3px no-repeat,
+    linear-gradient(var(--bk-ink), var(--bk-ink)) center / 3px 13px no-repeat,
+    var(--bk-blue-pale);
+}
+.bk-stat {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  height: 52px;
+  border-bottom: 2px dashed var(--bk-lilac);
+}
+.bk-app .bk-weight {
+  height: 60px;
+  border: 0;
+}
+.bk-weight > span:first-child {
+  line-height: 1.15;
+}
+.bk-weight > span > span {
+  display: block;
+  color: var(--bk-soft);
+  font-size: 16px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .bk-app *,
+  .bk-app {
+    animation: none !important;
+    transition: none !important;
+  }
+}

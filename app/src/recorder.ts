@@ -1,16 +1,27 @@
-export type Recording = { stop: () => void; cancel: () => void }
+import worklet from './microphone.worklet.js?url&no-inline'
+
+export type Recording = {
+  stop: () => void
+  cancel: () => void
+  /** New words were recognized, so the person is still talking, even if too softly for the loudness check. */
+  heard: () => void
+}
 
 type Handlers = {
   /** Loudness from 0 to 1, about ten times a second. */
   onLevel: (level: number) => void
+  /** Small pieces of sound while recording, for the live words. */
+  onSound: (piece: ArrayBuffer) => void
   onDone: (audio: Blob) => void
   onSilent: () => void
 }
 
 const formats = ['audio/webm;codecs=opus', 'audio/webm', 'audio/mp4', 'audio/ogg;codecs=opus']
 const speaking = 0.025
+/** How long someone may pause to think before the recording ends by itself. Done ends it at once. */
+const PAUSE = 3000
 
-export async function startRecording({ onLevel, onDone, onSilent }: Handlers): Promise<Recording> {
+export async function startRecording({ onLevel, onSound, onDone, onSilent }: Handlers): Promise<Recording> {
   if (!navigator.mediaDevices?.getUserMedia || typeof MediaRecorder === 'undefined') {
     throw new Error('This browser cannot record here. Type it instead.')
   }
@@ -29,7 +40,16 @@ export async function startRecording({ onLevel, onDone, onSilent }: Handlers): P
   void context.resume()
   const analyser = context.createAnalyser()
   analyser.fftSize = 1024
-  context.createMediaStreamSource(stream).connect(analyser)
+  const source = context.createMediaStreamSource(stream)
+  source.connect(analyser)
+  try {
+    await context.audioWorklet.addModule(worklet)
+    const microphone = new AudioWorkletNode(context, 'microphone', { numberOfOutputs: 0, channelCount: 1, channelCountMode: 'explicit' })
+    microphone.port.onmessage = (event: MessageEvent<ArrayBuffer>) => onSound(event.data)
+    source.connect(microphone)
+  } catch {
+    // No live words in this browser. The whole recording is still sent at the end.
+  }
   const samples = new Float32Array(analyser.fftSize)
 
   const started = Date.now()
@@ -48,7 +68,7 @@ export async function startRecording({ onLevel, onDone, onSilent }: Handlers): P
     if (now - started > 60_000) return stop()
     // Without a running analyser silence cannot be judged, so wait for the Stop button.
     if (context.state !== 'running') return
-    if (lastSpeech && now - lastSpeech > 1200) return stop()
+    if (lastSpeech && now - lastSpeech > PAUSE) return stop()
     if (!lastSpeech && now - started > 10_000) {
       send = false
       stop()
@@ -73,6 +93,9 @@ export async function startRecording({ onLevel, onDone, onSilent }: Handlers): P
 
   return {
     stop,
+    heard: () => {
+      lastSpeech = Date.now()
+    },
     cancel: () => {
       send = false
       stop()
