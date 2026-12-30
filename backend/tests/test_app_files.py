@@ -33,3 +33,13 @@ def test_api_routes_still_answer(tmp_path, monkeypatch):
 def test_a_missing_file_is_a_normal_error(tmp_path, monkeypatch):
     response = client(tmp_path, monkeypatch).get("/nothing-here.js")
     assert (response.status_code, response.json()) == (404, {"error": "Not Found"})
+
+
+def test_the_list_of_routes_is_only_for_development(tmp_path, monkeypatch):
+    online = client(tmp_path, monkeypatch)
+    for path in ("/docs", "/redoc", "/openapi.json"):
+        assert online.get(path).status_code == 404
+
+    monkeypatch.delenv("APP_DIR")
+    get_settings.cache_clear()
+    assert TestClient(create_app()).get("/docs").status_code == 200

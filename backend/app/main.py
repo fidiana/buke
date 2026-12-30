@@ -24,7 +24,9 @@ def show_logs() -> None:
 
 def create_app() -> FastAPI:
     show_logs()
-    app = FastAPI(title="Bukë")
+    app_dir = get_settings().app_dir
+    # The list of routes (/docs) is for development, so the container does not show it.
+    app = FastAPI(title="Bukë", openapi_url="/openapi.json" if app_dir is None else None)
     errors.install(app)
     app.include_router(status.router, prefix="/api")
     app.include_router(parse.router, prefix="/api")
@@ -34,7 +36,6 @@ def create_app() -> FastAPI:
 
     # In the container, the same server also hands out the app's pages, so the phone needs only one address.
     # It comes last: routes are matched in order, so /api/... is never mistaken for a file.
-    app_dir = get_settings().app_dir
     if app_dir is not None:
         app.mount("/", StaticFiles(directory=app_dir, html=True), name="app")
     return app
