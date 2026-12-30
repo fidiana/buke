@@ -39,8 +39,10 @@ export function Today({ foods, goals, onSay, onType, onSnap, onOpenFood, card }:
               <div className="bk-left-number">{num(left)}</div>
             </div>
 
-            <svg className="bk-route" viewBox="0 0 344 500" aria-hidden="true">
-              <path d="M142 218L220 256M222 312L146 366" />
+            {/* Stretched to the height of the scene, so the dots stay between the icons. */}
+            <svg className="bk-route" viewBox="0 0 344 500" preserveAspectRatio="none" aria-hidden="true">
+              <path className="bk-route-zigzag" d="M142 218L220 256M222 312L146 366" />
+              <path className="bk-route-row" d="M106 310L128 335M216 335L238 310" />
             </svg>
 
             {MACROS.map((macro) => {
